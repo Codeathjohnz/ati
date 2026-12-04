@@ -43,6 +43,8 @@ class TraineeProfileResource extends JsonResource
                 fn () => $this->training_count ?? $this->trainingHistory->count()
             ),
             'has_login' => (bool) $this->user_id,
+            // 'rp_evaluation_dataset' for trainees created from the imported evaluation forms.
+            'source' => $this->source,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

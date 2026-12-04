@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\RpEvaluationResource;
 use App\Models\RpEvaluation;
 use App\Models\TrainingHistory;
+use App\Services\RpRankingService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -13,23 +14,53 @@ class RpEvaluationController extends Controller
 {
     private const LIKERT_RULES = ['required', 'integer', 'min:1', 'max:5'];
 
-    /** Trainee: their own evaluation for this attendance, if they've submitted one. */
+    /**
+     * Trainee: the training's Resource Persons (with the topics each
+     * delivered and whether this trainee has evaluated them) and their
+     * evaluations. `data` stays the first evaluation for older clients.
+     */
     public function show(Request $request, TrainingHistory $trainingHistory)
     {
         $this->authorizeOwnHistory($request, $trainingHistory);
+        $trainingHistory->load('trainingProgram', 'rpEvaluations');
+        $program = $trainingHistory->trainingProgram;
 
-        $evaluation = $trainingHistory->rpEvaluation;
+        $first = $trainingHistory->rpEvaluations->sortBy('id')->first();
 
-        return response()->json(['data' => $evaluation ? new RpEvaluationResource($evaluation) : null]);
+        return response()->json([
+            'data' => $first ? new RpEvaluationResource($first) : null,
+            'resource_persons' => collect($trainingHistory->rpEvaluationStatus())->map(fn ($rp) => [
+                ...$rp,
+                'topics' => $program?->topicsFor($rp['name']) ?? [],
+            ])->all(),
+            'evaluations' => RpEvaluationResource::collection($trainingHistory->rpEvaluations),
+        ]);
     }
 
-    /** Trainee: submit the Resource Person evaluation for a training they attended. */
+    /** Trainee: submit the evaluation of one Resource Person of a training they attended. */
     public function store(Request $request, TrainingHistory $trainingHistory)
     {
         $this->authorizeOwnHistory($request, $trainingHistory);
+        $trainingHistory->load('trainingProgram', 'rpEvaluations');
 
-        if ($trainingHistory->rpEvaluation) {
-            abort(422, 'You have already submitted an evaluation for this training.');
+        $names = $trainingHistory->trainingProgram?->resourcePersons() ?? [];
+        $resourcePerson = null;
+        if ($names !== []) {
+            // Which RP — required when the training has several; the only one otherwise.
+            $resourcePerson = count($names) === 1 && ! $request->filled('resource_person')
+                ? $names[0]
+                : \App\Support\ResourcePersons::match($names, $request->input('resource_person'));
+            if ($resourcePerson === null) {
+                abort(422, 'Choose which Resource Person you are evaluating.');
+            }
+        }
+
+        $status = collect($trainingHistory->rpEvaluationStatus());
+        $already = $names === [] ? $status->first()['submitted'] : $status->firstWhere('name', $resourcePerson)['submitted'];
+        if ($already) {
+            abort(422, $resourcePerson
+                ? "You have already evaluated {$resourcePerson} for this training."
+                : 'You have already submitted an evaluation for this training.');
         }
 
         $validated = $request->validate([
@@ -61,7 +92,10 @@ class RpEvaluationController extends Controller
             ...$validated,
             'trainee_id' => $trainingHistory->trainee_id,
             'training_history_id' => $trainingHistory->id,
+            'resource_person' => $resourcePerson,
         ]);
+
+        RpRankingService::forget();
 
         return new RpEvaluationResource($evaluation);
     }

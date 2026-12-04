@@ -22,10 +22,12 @@ class TrainingProgramTest extends Model
         'instructions',
         'passing_score',
         'is_published',
+        'allow_review',
         'created_by',
     ];
 
     protected $casts = [
+        'allow_review' => 'boolean',
         'is_published' => 'boolean',
     ];
 

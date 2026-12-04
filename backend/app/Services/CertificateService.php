@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  * trainee has completed every step of it: registered, attended, passed its
  * pre-test and post-test (only the ones the officer actually published —
  * a program with no test configured has nothing to pass), and submitted
- * its Resource Person evaluation. A trainee can earn one certificate per
+ * every evaluation form on the program's checklist (by default just the
+ * Resource Person evaluation). A trainee can earn one certificate per
  * program (enforced by the table's unique (trainee_id, training_program_id));
  * re-checking an already-issued one is a no-op that returns the existing
  * certificate.
@@ -50,7 +51,9 @@ class CertificateService
             return null;
         }
 
-        if (! $history->rpEvaluation) {
+        // Every evaluation form on the officer's checklist for this training.
+        $history->loadMissing('trainingProgram', 'rpEvaluations', 'evaluations');
+        if (collect($history->evaluationStatus())->contains(fn ($form) => ! $form['submitted'])) {
             return null;
         }
 

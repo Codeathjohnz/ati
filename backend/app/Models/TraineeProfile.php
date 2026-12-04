@@ -38,6 +38,7 @@ class TraineeProfile extends Model
         'occupation',
         'created_by',
         'is_historical',
+        'source',
     ];
 
     protected $casts = [
@@ -70,6 +71,16 @@ class TraineeProfile extends Model
     public function confirmations(): HasMany
     {
         return $this->hasMany(TrainingConfirmation::class, 'trainee_id');
+    }
+
+    public function certificates(): HasMany
+    {
+        return $this->hasMany(Certificate::class, 'trainee_id');
+    }
+
+    public function registrations(): HasMany
+    {
+        return $this->hasMany(TrainingRegistration::class, 'trainee_id');
     }
 
     public function getFullNameAttribute(): string

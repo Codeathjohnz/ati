@@ -77,6 +77,9 @@ class LocationSeeder extends Seeder
             ['province' => 'Surigao del Sur', 'city_municipality' => 'Bayabas', 'lgu_income_class' => '5th Class'],
             ['province' => 'Surigao del Sur', 'city_municipality' => 'Cagwait', 'lgu_income_class' => '5th Class'],
             ['province' => 'Surigao del Sur', 'city_municipality' => 'Cantilan', 'lgu_income_class' => '3rd Class'],
+            // Income class not yet confirmed for these two — left blank rather than guessed.
+            ['province' => 'Surigao del Sur', 'city_municipality' => 'Carmen', 'lgu_income_class' => null],
+            ['province' => 'Surigao del Sur', 'city_municipality' => 'Madrid', 'lgu_income_class' => null],
             ['province' => 'Surigao del Sur', 'city_municipality' => 'Carrascal', 'lgu_income_class' => '4th Class'],
             ['province' => 'Surigao del Sur', 'city_municipality' => 'Cortes', 'lgu_income_class' => '5th Class'],
             ['province' => 'Surigao del Sur', 'city_municipality' => 'Hinatuan', 'lgu_income_class' => '3rd Class'],

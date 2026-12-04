@@ -72,16 +72,43 @@
     <h2>Competency Gap Analysis</h2>
     <table>
         <thead>
-            <tr><th>Chain Level</th><th>Status</th></tr>
+            <tr><th>Chain Level</th><th>Required</th><th>Status</th></tr>
         </thead>
         <tbody>
             @foreach ($competencyGaps['chain_levels'] as $level)
                 <tr>
                     <td>{{ $level['chain_level'] }}</td>
-                    <td><span class="badge {{ $level['completed'] ? 'complete' : 'gap' }}">{{ $level['status'] }}</span></td>
+                    <td>{{ $level['required'] ? 'Yes' : 'No' }}</td>
+                    <td><span class="badge {{ ! $level['required'] ? '' : ($level['completed'] ? 'complete' : 'gap') }}">{{ $level['status'] }}</span></td>
                 </tr>
             @endforeach
         </tbody>
     </table>
+
+    @foreach ($competencyGaps['commodities'] ?? [] as $commodity)
+        <h2 style="font-size: 12px;">{{ $commodity['name'] }} — {{ $commodity['competency_level'] ?? 'No standard set' }}@if ($commodity['percent'] !== null) ({{ $commodity['percent'] }}% of required trainings)@endif</h2>
+        <table>
+            <thead>
+                <tr><th>Required Training</th><th>Chain Level</th><th>Attended</th></tr>
+            </thead>
+            <tbody>
+                @foreach ($commodity['courses'] as $course)
+                    @if ($course['is_required'])
+                        <tr>
+                            <td>{{ $course['name'] }}</td>
+                            <td>{{ $course['chain_level'] }}</td>
+                            <td><span class="badge {{ $course['attended'] ? 'complete' : 'gap' }}">{{ $course['attended'] ? 'Yes' : 'No (Gap)' }}</span></td>
+                        </tr>
+                    @endif
+                @endforeach
+            </tbody>
+        </table>
+    @endforeach
+
+    <p style="font-size: 9px; color: #666; margin-top: 8px;">
+        Required chain levels and trainings come from each commodity's competency standard; levels marked "No" are not required for
+        this trainee's commodities and are not gaps. Competency level: Foundational (&lt; 50% of required trainings), Developmental
+        (50–99%), Advanced (100%). Based on attendance records only.
+    </p>
 </body>
 </html>

@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+import { CompetencyLevelBadge } from '../../components/CompetencyAnalysis'
 import { useQuery } from '@tanstack/react-query'
 import { traineeSelfApi } from '../../api/traineeSelf'
 import { extractErrorMessage } from '../../api/client'
@@ -30,15 +32,36 @@ export default function MyActivityHistory() {
         </Card>
 
         <Card>
-          <CardHeader title="Competency Gap Analysis" />
+          <CardHeader
+            title="Competency Gap Analysis"
+            subtitle="A chain level shows a gap if any commodity you trained in still needs a required training there."
+          />
           <div className="divide-y divide-slate-100">
             {data.competency_gaps.chain_levels.map((l) => (
-              <div key={l.chain_level} className="flex items-center justify-between px-5 py-3 text-sm">
-                <span className="text-slate-700">{l.chain_level}</span>
-                <ChainLevelStatusBadge completed={l.completed} />
+              <div key={l.chain_level} className={`flex items-center justify-between px-5 py-3 text-sm ${l.required ? '' : 'text-slate-400'}`}>
+                <span className={l.required ? 'text-slate-700' : ''}>{l.chain_level}</span>
+                <ChainLevelStatusBadge completed={l.completed} status={l.status} />
               </div>
             ))}
           </div>
+          {(data.competency_gaps.commodities ?? []).length > 0 && (
+            <div className="border-t border-slate-100 px-5 py-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">By commodity</p>
+              <ul className="mt-2 space-y-1.5 text-sm">
+                {data.competency_gaps.commodities!.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-slate-700">
+                      {c.name} <span className="text-xs text-slate-400">· {c.completed_count} of {c.required_count} required trainings</span>
+                    </span>
+                    <CompetencyLevelBadge level={c.competency_level} />
+                  </li>
+                ))}
+              </ul>
+              <Link to="/trainee" className="mt-3 inline-block text-xs font-medium text-brand-700 underline">
+                See which trainings are missing →
+              </Link>
+            </div>
+          )}
         </Card>
       </div>
 

@@ -6,6 +6,7 @@ const navItems = [
   { to: '/officer/trainees', label: 'Trainees', icon: '🧑‍🌾' },
   { to: '/officer/training-programs', label: 'Training Programs', icon: '📅' },
   { to: '/officer/competency-gaps', label: 'Competency Gaps', icon: '🎯' },
+  { to: '/officer/competency-standards', label: 'Competency Standards', icon: '📐' },
   { to: '/officer/upcoming-confirmations', label: 'Upcoming Confirmations', icon: '✅' },
   { to: '/officer/reports', label: 'Reports', icon: '📁' },
   { to: '/officer/help', label: 'Help', icon: '❓' },

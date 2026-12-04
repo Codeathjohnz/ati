@@ -9,6 +9,8 @@ interface AuthContextValue {
   isAuthenticated: boolean
   login: (payload: LoginPayload) => Promise<User>
   loginWithGoogle: (credential: string) => Promise<User>
+  /** Adopt a session the API already issued (e.g. right after self sign-up). */
+  startSession: (token: string, user: User) => void
   logout: () => Promise<void>
 }
 
@@ -55,6 +57,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return loggedInUser
   }, [])
 
+  const startSession = useCallback((token: string, newUser: User) => {
+    setStoredToken(token)
+    setUser(newUser)
+  }, [])
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout()
@@ -64,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clearSession])
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, login, loginWithGoogle, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, login, loginWithGoogle, startSession, logout }}>
       {children}
     </AuthContext.Provider>
   )

@@ -18,12 +18,18 @@ class TrainingProgram extends Model
 
     public const STATUSES = ['upcoming', 'ongoing', 'completed', 'cancelled'];
 
+    /** Statuses a trainee can still join (and get notified about). */
+    public const JOINABLE_STATUSES = ['upcoming', 'ongoing'];
+
     protected $fillable = [
         'name',
         'description',
         'resource_person_name',
+        'resource_persons',
         'topics',
+        'required_evaluations',
         'chain_levels',
+        'training_course_id',
         'venue',
         'start_date',
         'end_date',
@@ -36,11 +42,54 @@ class TrainingProgram extends Model
     protected $casts = [
         'chain_levels' => 'array',
         'topics' => 'array',
+        'resource_persons' => 'array',
+        'required_evaluations' => 'array',
         'start_date' => 'date',
         'end_date' => 'date',
         'is_posted' => 'boolean',
         'is_historical' => 'boolean',
     ];
+
+    /** Public URL of the uploaded poster (versioned so a replacement isn't served from cache), or null. */
+    public function getPosterUrlAttribute(): ?string
+    {
+        if (! $this->poster_path) {
+            return null;
+        }
+
+        return url("/api/v1/training-programs/{$this->id}/poster").'?v='.substr(md5($this->poster_path), 0, 8);
+    }
+
+    /**
+     * The training's Resource Persons, in order. Falls back to splitting the
+     * old "A; B; C" text for a program saved before the list existed.
+     */
+    public function resourcePersons(): array
+    {
+        return $this->resource_persons ?: \App\Support\ResourcePersons::split($this->resource_person_name);
+    }
+
+    /** The topics a given RP delivers (all topics when the training has a single RP). */
+    public function topicsFor(?string $resourcePerson): array
+    {
+        $topics = collect($this->topics ?? []);
+        if (count($this->resourcePersons()) <= 1) {
+            return $topics->values()->all();
+        }
+
+        return $topics->filter(fn ($t) => mb_strtolower((string) ($t['resource_person'] ?? '')) === mb_strtolower((string) $resourcePerson))->values()->all();
+    }
+
+    /** The evaluation forms participants must fill (the officer's checklist), in checklist order. */
+    public function requiredEvaluations(): array
+    {
+        return \App\Support\EvaluationForms::normalize($this->required_evaluations);
+    }
+
+    public function trainingCourse(): BelongsTo
+    {
+        return $this->belongsTo(TrainingCourse::class);
+    }
 
     public function creator(): BelongsTo
     {

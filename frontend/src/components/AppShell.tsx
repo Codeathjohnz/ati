@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { useAuth } from '../context/AuthContext'
 import { ErrorBoundary } from './ErrorBoundary'
 import { HelpBubble } from './HelpBubble'
+import NotificationBell from './NotificationBell'
 import { Button, Modal } from './ui'
 
 export interface NavItem {
@@ -83,6 +84,7 @@ export function AppShell({ navItems, children, badge }: { navItems: NavItem[]; c
           </button>
           <div className="hidden md:block" />
           <div className="flex items-center gap-3">
+            {user?.role === 'trainee' && <NotificationBell upcomingPath="/trainee/upcoming-training" />}
             <div className="text-right">
               <p className="text-sm font-medium leading-tight text-slate-900">{user?.name}</p>
               <p className="text-xs leading-tight text-slate-500">{user ? roleLabels[user.role] : ''}</p>

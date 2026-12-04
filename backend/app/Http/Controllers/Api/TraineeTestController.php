@@ -32,7 +32,7 @@ class TraineeTestController extends Controller
         abort_unless(in_array($type, [TrainingProgramTest::TYPE_PRE, TrainingProgramTest::TYPE_POST], true), 404);
     }
 
-    public function show(Request $request, TrainingHistory $trainingHistory, string $type)
+    public function show(Request $request, TrainingHistory $trainingHistory, string $type, TestGradingService $grader)
     {
         $this->validateType($type);
         $this->resolveOwnedHistory($request, $trainingHistory);
@@ -78,7 +78,31 @@ class TraineeTestController extends Controller
                 ]),
             ],
             'latest_attempt' => $latestAttempt,
+            // Only once the test has been taken: each question with the trainee's
+            // answer, the correct answer and whether it was right — so they can
+            // see where they went wrong. (One attempt per test, so this can't be
+            // used to look up answers before taking it.)
+            // …and only if the Project Officer turned review on for this test.
+            'review_enabled' => (bool) $test->allow_review,
+            'review' => $latestAttempt && $test->allow_review ? $this->review($test, $latestAttempt, $grader) : null,
         ]);
+    }
+
+    private function review(TrainingProgramTest $test, TraineeTestAttempt $attempt, TestGradingService $grader): array
+    {
+        $answers = $attempt->answers ?? [];
+        $graded = collect($grader->grade($test, $answers)['graded'])->keyBy('question_id');
+
+        return $test->questions->map(fn ($q) => [
+            'id' => $q->id,
+            'type' => $q->type,
+            'question_text' => $q->question_text,
+            'options' => $q->options,
+            'points' => $q->points,
+            'your_answer' => (string) ($answers[$q->id] ?? $answers[(string) $q->id] ?? ''),
+            'correct_answer' => $q->correct_answer,
+            'is_correct' => (bool) ($graded[$q->id]['correct'] ?? false),
+        ])->values()->all();
     }
 
     public function attempt(Request $request, TrainingHistory $trainingHistory, string $type, TestGradingService $grader)
@@ -92,6 +116,12 @@ class TraineeTestController extends Controller
             ->first();
         abort_unless($test, 404, 'No test has been set up for this training yet.');
         abort_unless($test->is_published, 422, 'This test has not been published yet.');
+
+        // One attempt per test — after that the trainee can only review their answers.
+        $alreadyTaken = TraineeTestAttempt::where('training_program_test_id', $test->id)
+            ->where('training_history_id', $trainingHistory->id)
+            ->exists();
+        abort_if($alreadyTaken, 422, 'You have already taken this test. You can review your answers instead.');
 
         $validated = $request->validate([
             'answers' => ['required', 'array'],

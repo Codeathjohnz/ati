@@ -5,11 +5,13 @@ import { documentsApi } from '../../api/documents'
 import { extractErrorMessage } from '../../api/client'
 import { Badge, Card, CardHeader, ComplianceBadge, ErrorBlock, LoadingBlock, ReviewStatusBadge, Button } from '../../components/ui'
 import type { DocumentStatusEntry } from '../../types'
+import DocumentStatusFilter, { matchesFilter, type DocFilter } from '../../components/DocumentStatusFilter'
 
 const TESTABLE_CODES = new Set(['pre_test', 'post_test'])
 
 export default function MyDocuments() {
   const { data, isLoading, error } = useQuery({ queryKey: ['trainee', 'me', 'documents'], queryFn: documentsApi.myCompliance })
+  const [filter, setFilter] = useState<DocFilter>('all')
 
   if (isLoading) return <LoadingBlock />
   if (error || !data) return <ErrorBlock message={extractErrorMessage(error)} />
@@ -27,7 +29,9 @@ export default function MyDocuments() {
         <ComplianceBadge status={data.overall_status} />
       </div>
 
-      {data.per_training.map((entry) => (
+      {data.per_training.length > 0 && <DocumentStatusFilter entries={data.per_training} value={filter} onChange={setFilter} />}
+
+      {data.per_training.filter((entry) => entry.documents.some((d) => matchesFilter(d, filter))).map((entry) => (
         <Card key={entry.training_history_id}>
           <CardHeader
             title={
@@ -42,12 +46,16 @@ export default function MyDocuments() {
             action={<ComplianceBadge status={entry.overall_status} />}
           />
           <div className="divide-y divide-slate-100">
-            {entry.documents.map((doc) => (
+            {entry.documents.filter((d) => matchesFilter(d, filter)).map((doc) => (
               <DocumentRow key={doc.required_document_id} trainingHistoryId={entry.training_history_id} doc={doc} />
             ))}
           </div>
         </Card>
       ))}
+
+      {data.per_training.length > 0 && filter !== 'all' && !data.per_training.some((e) => e.documents.some((d) => matchesFilter(d, filter))) && (
+        <Card className="px-5 py-10 text-center text-sm text-slate-400">No documents with this status.</Card>
+      )}
 
       {data.per_training.length === 0 && (
         <Card className="px-5 py-10 text-center text-sm text-slate-400">
@@ -93,8 +101,8 @@ function DocumentRow({ trainingHistoryId, doc }: { trainingHistoryId: number; do
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {isTestable && (
           <Link to={`/trainee/training-history/${trainingHistoryId}/tests/${doc.code}`}>
-            <Button size="sm" variant="secondary">
-              Take Test
+            <Button size="sm" variant={doc.test_taken ? 'secondary' : 'primary'}>
+              {doc.test_taken ? '🔍 View result' : 'Take Test'}
             </Button>
           </Link>
         )}
@@ -103,12 +111,15 @@ function DocumentRow({ trainingHistoryId, doc }: { trainingHistoryId: number; do
             View My Upload
           </Button>
         )}
-        <label className="cursor-pointer">
-          <input ref={fileInputRef} type="file" accept=".jpg,.jpeg,.png,.pdf" className="hidden" onChange={handleFileChange} />
-          <span className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-            {uploadMutation.isPending ? 'Uploading…' : isTestable ? 'Upload a photo instead' : doc.has_attachment ? 'Replace upload' : 'Upload'}
-          </span>
-        </label>
+        {/* A test taken online is final — no photo upload to replace it. */}
+        {!(isTestable && doc.test_taken) && (
+          <label className="cursor-pointer">
+            <input ref={fileInputRef} type="file" accept=".jpg,.jpeg,.png,.pdf" className="hidden" onChange={handleFileChange} />
+            <span className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+              {uploadMutation.isPending ? 'Uploading…' : isTestable ? 'Upload a photo instead' : doc.has_attachment ? 'Replace upload' : 'Upload'}
+            </span>
+          </label>
+        )}
       </div>
       {uploadError && <p className="mt-1.5 text-xs text-red-600">{uploadError}</p>}
     </div>

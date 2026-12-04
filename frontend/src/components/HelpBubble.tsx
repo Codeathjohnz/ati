@@ -7,18 +7,16 @@ const TIPS: Record<string, string[]> = {
     'Each row is one training you attended — the badge shows whether that document still needs review.',
     'Click Upload to attach a file, or "Replace upload" if you already submitted one and need to fix it.',
   ],
-  '/trainee/upcoming-training': [
-    'Confirm or Decline each scheduled training as soon as you know your plans.',
-    'Already confirmed but something came up? Use "Cancel (emergency)" to change your answer.',
-  ],
   '/trainee/activity-history': [
     'This page shows your full record: documents, confirmations, and competency gaps in one place.',
   ],
   '/trainee/training-history': [
     'A Certificate button appears next to each training once you\'ve registered, attended, passed its tests, and submitted its evaluation.',
   ],
-  '/trainee/available-trainings': [
-    'Browse trainings your Project Officer has opened for registration and register your interest.',
+  '/trainee/upcoming-training': [
+    'Every upcoming training from all Project Officers is listed here — tap Join to be added to its participant list.',
+    'Trainings you joined through a QR code already show as Joined, so you never need to register twice.',
+    'Something came up? Tap Withdraw to free your slot — you can join again while the training is still open.',
   ],
   '/trainee': [
     'Your stat tiles summarize trainings attended, document compliance, and competency gaps at a glance.',
@@ -43,8 +41,9 @@ const TIPS: Record<string, string[]> = {
   '/admin/users': [
     'Deactivate an account instead of deleting it if you just need to suspend access temporarily.',
   ],
-  '/admin/settings': [
-    'Required Post-Training Documents can be toggled Active/Inactive without deleting them.',
+  '/admin/rp-rankings': [
+    'Click any Resource Person to see their rating per criterion and what trainees praised or criticised.',
+    'RPs with only a few evaluations are listed separately until they reach the minimum you choose.',
   ],
   '/admin/storage': ['This shows live server disk usage — not sample data.'],
 }

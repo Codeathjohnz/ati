@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             AdminUserSeeder::class,
             RequiredDocumentSeeder::class,
             LocationSeeder::class,
+            BarangaySeeder::class,
         ]);
     }
 }

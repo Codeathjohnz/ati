@@ -7,6 +7,8 @@ import { trainingHistoryApi, type TrainingHistoryPayload } from '../../api/train
 import { trainingProgramsApi } from '../../api/trainingPrograms'
 import { documentsApi } from '../../api/documents'
 import { competencyGapsApi } from '../../api/competencyGaps'
+import CompetencyAnalysis from '../../components/CompetencyAnalysis'
+import DocumentStatusFilter, { matchesFilter, type DocFilter } from '../../components/DocumentStatusFilter'
 import { certificatesApi } from '../../api/certificates'
 import { extractErrorMessage } from '../../api/client'
 import type { TraineeProfile } from '../../types'
@@ -15,8 +17,9 @@ import {
   Button,
   Card,
   CardHeader,
-  ChainLevelStatusBadge,
   ComplianceBadge,
+  placeOf,
+  sexAge,
   ErrorBlock,
   Field,
   Input,
@@ -62,7 +65,7 @@ export default function TraineeDetail() {
           <Link to="/officer/trainees" className="text-xs font-medium text-brand-700 hover:underline">← Back to Trainees</Link>
           <h1 className="mt-1 text-xl font-semibold text-slate-900">{trainee.full_name}</h1>
           <p className="text-sm text-slate-500">
-            {trainee.sex}{trainee.age ? `, ${trainee.age} years old` : ''} &middot; {trainee.city_municipality}, {trainee.province}
+            {sexAge(trainee)}{trainee.age ? ' years old' : ''} &middot; {placeOf(trainee)}
           </p>
         </div>
         <div className="flex gap-2">
@@ -307,6 +310,7 @@ function DocumentsTab({ traineeId }: { traineeId: number }) {
     queryKey: ['trainees', traineeId, 'documents'],
     queryFn: () => documentsApi.forTrainee(traineeId),
   })
+  const [filter, setFilter] = useState<DocFilter>('all')
 
   const reviewMutation = useMutation({
     mutationFn: ({ historyId, docId, status }: { historyId: number; docId: number; status: 'approved' | 'needs_revision' }) =>
@@ -330,7 +334,9 @@ function DocumentsTab({ traineeId }: { traineeId: number }) {
         </div>
       </Card>
 
-      {data?.per_training.map((entry) => (
+      {data && data.per_training.length > 0 && <DocumentStatusFilter entries={data.per_training} value={filter} onChange={setFilter} />}
+
+      {data?.per_training.filter((entry) => entry.documents.some((d) => matchesFilter(d, filter))).map((entry) => (
         <Card key={entry.training_history_id}>
           <CardHeader
             title={entry.training_program_name ?? 'Training'}
@@ -347,7 +353,7 @@ function DocumentsTab({ traineeId }: { traineeId: number }) {
             }
           />
           <div className="divide-y divide-slate-100">
-            {entry.documents.map((doc) => (
+            {entry.documents.filter((d) => matchesFilter(d, filter)).map((doc) => (
               <div key={doc.required_document_id} className="px-5 py-3 text-sm">
                 <div className="flex items-center justify-between gap-3">
                   <div>
@@ -419,26 +425,9 @@ function CompetencyGapsTab({ traineeId }: { traineeId: number }) {
   })
 
   if (isLoading) return <LoadingBlock />
+  if (!data) return null
 
-  return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader
-          title="Competency Gap Analysis"
-          subtitle="Chain levels required vs. completed, based on recorded training history."
-          action={data && <Badge tone={data.has_gaps ? 'amber' : 'green'}>{data.gap_count} gap{data.gap_count === 1 ? '' : 's'}</Badge>}
-        />
-        <div className="divide-y divide-slate-100">
-          {data?.chain_levels.map((level) => (
-            <div key={level.chain_level} className="flex items-center justify-between px-5 py-3 text-sm">
-              <span className="font-medium text-slate-800">{level.chain_level}</span>
-              <ChainLevelStatusBadge completed={level.completed} />
-            </div>
-          ))}
-        </div>
-      </Card>
-    </div>
-  )
+  return <CompetencyAnalysis data={data} audience="officer" />
 }
 
 function ActivityHistoryTab({ traineeId }: { traineeId: number }) {

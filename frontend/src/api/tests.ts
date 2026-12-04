@@ -23,6 +23,22 @@ export const trainingProgramTestsApi = {
   /** Pulls a published test back to draft. */
   unpublish: (trainingProgramId: number, type: TestType) =>
     apiClient.post<TrainingProgramTest>(`/training-programs/${trainingProgramId}/tests/${type}/unpublish`).then((r) => r.data),
+  /** Lets trainees review their answers after submitting (or stops it). Never touches the questions. */
+  setReview: (trainingProgramId: number, type: TestType, allowReview: boolean) =>
+    apiClient
+      .post<TrainingProgramTest>(`/training-programs/${trainingProgramId}/tests/${type}/review`, { allow_review: allowReview })
+      .then((r) => r.data),
+}
+
+export interface TestReviewItem {
+  id: number
+  type: string
+  question_text: string
+  options: string[] | null
+  points: number
+  your_answer: string
+  correct_answer: string
+  is_correct: boolean
 }
 
 export const traineeTestApi = {
@@ -35,6 +51,10 @@ export const traineeTestApi = {
         published?: boolean
         test?: { id: number; type: TestType; title: string; instructions: string | null; passing_score: number; questions: TestQuestion[] }
         latest_attempt?: TestAttemptResult | null
+        /** Present once the test has been taken: each question with the trainee's answer and the correct one. */
+        review?: TestReviewItem[] | null
+        /** Whether the Project Officer allows answer review for this test. */
+        review_enabled?: boolean
       }>(`/trainee/me/training-history/${trainingHistoryId}/tests/${type}`)
       .then((r) => r.data),
   attempt: (trainingHistoryId: number, type: TestType, answers: Record<number, string>) =>

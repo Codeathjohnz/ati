@@ -14,7 +14,12 @@
 </head>
 <body>
     <h1>{{ $title }}</h1>
-    <p class="muted">ATI-Caraga Digital Trainee Tracker &middot; Generated {{ now()->format('F j, Y g:i A') }}</p>
+    <p class="muted">ATI-Caraga Digital Trainee Tracker &middot; Generated {{ now()->format('F j, Y g:i A') }} &middot; {{ count($rows) }} record{{ count($rows) === 1 ? '' : 's' }}</p>
+    @if (! empty($filters))
+        <p class="muted" style="margin-top: 2px;"><strong>Filters:</strong> {{ implode(' · ', $filters) }}</p>
+    @else
+        <p class="muted" style="margin-top: 2px;"><strong>Filters:</strong> none (all records)</p>
+    @endif
 
     <table>
         <thead>

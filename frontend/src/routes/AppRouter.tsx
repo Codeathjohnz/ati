@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { RequireRole } from './RequireRole'
 import RoleRedirect from './RoleRedirect'
 import AdminLayout from './AdminLayout'
@@ -10,15 +10,18 @@ import VerifyCertificate from '../pages/public/VerifyCertificate'
 import ForgotPassword from '../pages/public/ForgotPassword'
 import ResetPassword from '../pages/public/ResetPassword'
 import AttendanceScan from '../pages/public/AttendanceScan'
+import JoinTraining from '../pages/public/JoinTraining'
+import CompetencyFramework from '../pages/public/CompetencyFramework'
+import CompetencyStandards from '../pages/shared/CompetencyStandards'
 
 import Dashboard from '../pages/shared/Dashboard'
 import Reports from '../pages/shared/Reports'
 import HelpCenter from '../pages/shared/HelpCenter'
 
 import AdminUsers from '../pages/admin/Users'
-import AdminSettings from '../pages/admin/Settings'
 import AdminAuditLogs from '../pages/admin/AuditLogs'
 import AdminStorageMonitor from '../pages/admin/StorageMonitor'
+import RpRankings from '../pages/admin/RpRankings'
 
 import TraineesList from '../pages/officer/TraineesList'
 import TraineeForm from '../pages/officer/TraineeForm'
@@ -29,12 +32,12 @@ import UpcomingConfirmations from '../pages/officer/UpcomingConfirmations'
 
 import TraineeDashboard from '../pages/trainee/TraineeDashboard'
 import MyTrainingHistory from '../pages/trainee/MyTrainingHistory'
-import AvailableTrainings from '../pages/trainee/AvailableTrainings'
 import MyDocuments from '../pages/trainee/MyDocuments'
 import UpcomingTraining from '../pages/trainee/UpcomingTraining'
 import MyActivityHistory from '../pages/trainee/MyActivityHistory'
 import TakeTest from '../pages/trainee/TakeTest'
 import EvaluationForm from '../pages/trainee/EvaluationForm'
+import TrainingEvaluationForm from '../pages/trainee/TrainingEvaluationForm'
 
 export default function AppRouter() {
   return (
@@ -45,6 +48,8 @@ export default function AppRouter() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/verify/:certificateNumber" element={<VerifyCertificate />} />
         <Route path="/attend" element={<AttendanceScan />} />
+        <Route path="/join" element={<JoinTraining />} />
+        <Route path="/competency-framework" element={<CompetencyFramework />} />
         <Route path="/" element={<RoleRedirect />} />
 
         {/* Administrator Module */}
@@ -58,9 +63,11 @@ export default function AppRouter() {
         >
           <Route index element={<Dashboard title="Administrator Dashboard" />} />
           <Route path="users" element={<AdminUsers />} />
-          <Route path="settings" element={<AdminSettings />} />
+          <Route path="settings" element={<Navigate to="/admin" replace />} />
           <Route path="audit-logs" element={<AdminAuditLogs />} />
           <Route path="storage" element={<AdminStorageMonitor />} />
+          <Route path="rp-rankings" element={<RpRankings />} />
+          <Route path="competency-standards" element={<CompetencyStandards />} />
           <Route path="training-programs" element={<TrainingPrograms />} />
           <Route path="reports" element={<Reports />} />
           <Route path="help" element={<HelpCenter />} />
@@ -82,6 +89,7 @@ export default function AppRouter() {
           <Route path="trainees/:id/edit" element={<TraineeForm />} />
           <Route path="training-programs" element={<TrainingPrograms />} />
           <Route path="competency-gaps" element={<OfficerCompetencyGaps />} />
+          <Route path="competency-standards" element={<CompetencyStandards />} />
           <Route path="upcoming-confirmations" element={<UpcomingConfirmations />} />
           <Route path="reports" element={<Reports />} />
           <Route path="help" element={<HelpCenter />} />
@@ -98,10 +106,11 @@ export default function AppRouter() {
         >
           <Route index element={<TraineeDashboard />} />
           <Route path="training-history" element={<MyTrainingHistory />} />
-          <Route path="available-trainings" element={<AvailableTrainings />} />
+          <Route path="available-trainings" element={<Navigate to="/trainee/upcoming-training" replace />} />
           <Route path="documents" element={<MyDocuments />} />
           <Route path="training-history/:trainingHistoryId/tests/:type" element={<TakeTest />} />
           <Route path="training-history/:trainingHistoryId/evaluation" element={<EvaluationForm />} />
+          <Route path="training-history/:trainingHistoryId/forms/:form" element={<TrainingEvaluationForm />} />
           <Route path="upcoming-training" element={<UpcomingTraining />} />
           <Route path="activity-history" element={<MyActivityHistory />} />
           <Route path="help" element={<HelpCenter />} />

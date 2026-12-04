@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\AuditLogController;
+use App\Http\Controllers\Api\Admin\RpRankingController;
 use App\Http\Controllers\Api\Admin\DashboardController;
 use App\Http\Controllers\Api\Admin\SettingController;
 use App\Http\Controllers\Api\Admin\StorageMonitorController;
@@ -9,9 +10,12 @@ use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CertificateController;
 use App\Http\Controllers\Api\CompetencyGapController;
+use App\Http\Controllers\Api\CompetencyStandardController;
 use App\Http\Controllers\Api\DocumentSubmissionController;
 use App\Http\Controllers\Api\HelpController;
+use App\Http\Controllers\Api\JoinController;
 use App\Http\Controllers\Api\MetaController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RequiredDocumentController;
@@ -20,8 +24,10 @@ use App\Http\Controllers\Api\TraineeProfileController;
 use App\Http\Controllers\Api\TraineeSelfController;
 use App\Http\Controllers\Api\TraineeTestController;
 use App\Http\Controllers\Api\TrainingConfirmationController;
+use App\Http\Controllers\Api\TrainingEvaluationController;
 use App\Http\Controllers\Api\TrainingHistoryController;
 use App\Http\Controllers\Api\TrainingProgramController;
+use App\Http\Controllers\Api\TrainingProgramPosterController;
 use App\Http\Controllers\Api\TrainingProgramTestController;
 use App\Http\Controllers\Api\TrainingRegistrationController;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +43,19 @@ Route::prefix('v1')->group(function () {
     // holding a certificate should be able to prove it's genuine.
     Route::get('verify/{certificateNumber}', [CertificateController::class, 'verify']);
 
+    // Public — the landing page a scanned Registration QR opens, and the
+    // self sign-up it leads to. Throttled since it creates accounts.
+    Route::get('join', [JoinController::class, 'show']);
+    Route::get('join/locations', [MetaController::class, 'locations']);
+    Route::get('join/barangays', [JoinController::class, 'barangays']);
+    Route::post('join/register', [JoinController::class, 'register'])->middleware('throttle:10,1');
+
+    // Public — the competency standards behind the Competency Gap Analysis (info page).
+    Route::get('competency-standards', [CompetencyStandardController::class, 'index']);
+
+    // Public — a training's promotional poster (shown on the sign-up page and trainee cards).
+    Route::get('training-programs/{trainingProgram}/poster', [TrainingProgramPosterController::class, 'show']);
+
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('auth/me', [AuthController::class, 'me']);
@@ -46,6 +65,11 @@ Route::prefix('v1')->group(function () {
 
         Route::get('meta', [MetaController::class, 'index']);
         Route::get('meta/locations', [MetaController::class, 'locations']);
+        Route::get('evaluation-forms', [TrainingEvaluationController::class, 'forms']);
+
+        Route::get('notifications', [NotificationController::class, 'index']);
+        Route::post('notifications/read-all', [NotificationController::class, 'markAllRead']);
+        Route::post('notifications/{id}/read', [NotificationController::class, 'markRead']);
 
         // Administrator Module
         Route::middleware('role:admin')->prefix('admin')->group(function () {
@@ -57,6 +81,8 @@ Route::prefix('v1')->group(function () {
             Route::put('settings', [SettingController::class, 'update']);
             Route::get('audit-logs', [AuditLogController::class, 'index']);
             Route::get('storage', [StorageMonitorController::class, 'index']);
+            Route::get('rp-rankings', [RpRankingController::class, 'index']);
+            Route::get('rp-rankings/{key}', [RpRankingController::class, 'show']);
             Route::apiResource('required-documents', RequiredDocumentController::class)
                 ->except(['show'])
                 ->parameters(['required-documents' => 'requiredDocument']);
@@ -89,9 +115,17 @@ Route::prefix('v1')->group(function () {
             Route::delete('training-programs/{trainingProgram}/tests/{type}', [TrainingProgramTestController::class, 'destroy']);
             Route::post('training-programs/{trainingProgram}/tests/{type}/publish', [TrainingProgramTestController::class, 'publish']);
             Route::post('training-programs/{trainingProgram}/tests/{type}/unpublish', [TrainingProgramTestController::class, 'unpublish']);
+            Route::post('training-programs/{trainingProgram}/tests/{type}/review', [TrainingProgramTestController::class, 'setReview']);
+            Route::get('training-programs/{trainingProgram}/evaluations', [TrainingEvaluationController::class, 'summary']);
 
             Route::get('trainees/{trainee}/competency-gaps', [CompetencyGapController::class, 'forTrainee']);
             Route::get('competency-gaps', [CompetencyGapController::class, 'index']);
+            Route::post('competency-standards/commodities', [CompetencyStandardController::class, 'storeCommodity']);
+            Route::put('competency-standards/commodities/{commodity}', [CompetencyStandardController::class, 'updateCommodity']);
+            Route::delete('competency-standards/commodities/{commodity}', [CompetencyStandardController::class, 'destroyCommodity']);
+            Route::post('competency-standards/courses', [CompetencyStandardController::class, 'storeCourse']);
+            Route::put('competency-standards/courses/{course}', [CompetencyStandardController::class, 'updateCourse']);
+            Route::delete('competency-standards/courses/{course}', [CompetencyStandardController::class, 'destroyCourse']);
 
             Route::get('trainees/{trainee}/training-programs/{trainingProgram}/certificate', [CertificateController::class, 'forTrainee']);
             Route::get('trainees/{trainee}/training-programs/{trainingProgram}/certificate/download', [CertificateController::class, 'download']);
@@ -105,6 +139,9 @@ Route::prefix('v1')->group(function () {
 
             Route::get('training-programs/{trainingProgram}/registrations', [TrainingRegistrationController::class, 'forTrainingProgram']);
             Route::get('training-programs/{trainingProgram}/attendance-qr', [AttendanceController::class, 'generateQr']);
+            Route::get('training-programs/{trainingProgram}/registration-qr', [JoinController::class, 'generateQr']);
+            Route::post('training-programs/{trainingProgram}/poster', [TrainingProgramPosterController::class, 'store']);
+            Route::delete('training-programs/{trainingProgram}/poster', [TrainingProgramPosterController::class, 'destroy']);
 
             Route::get('reports/attendance', [ReportController::class, 'attendance']);
             Route::get('reports/attendance/pdf', [ReportController::class, 'attendancePdf']);
@@ -114,6 +151,8 @@ Route::prefix('v1')->group(function () {
             Route::get('reports/competency-gaps/pdf', [ReportController::class, 'competencyGapsPdf']);
             Route::get('reports/demographics', [ReportController::class, 'demographics']);
             Route::get('reports/demographics/pdf', [ReportController::class, 'demographicsPdf']);
+            Route::get('reports/{report}/preview', [ReportController::class, 'preview'])
+                ->whereIn('report', ['attendance', 'document-compliance', 'competency-gaps', 'demographics']);
         });
 
         // Trainee Module: self-service only, scoped server-side to the caller's own profile
@@ -125,9 +164,11 @@ Route::prefix('v1')->group(function () {
             Route::post('me/confirmations/{confirmation}/respond', [TrainingConfirmationController::class, 'respond']);
 
             Route::get('me/training-programs-posted', [TrainingRegistrationController::class, 'posted']);
+            Route::get('me/upcoming-trainings', [TrainingRegistrationController::class, 'upcoming']);
             Route::post('me/training-programs/{trainingProgram}/register', [TrainingRegistrationController::class, 'register']);
             Route::delete('me/training-programs/{trainingProgram}/register', [TrainingRegistrationController::class, 'withdraw']);
             Route::post('me/attend', [AttendanceController::class, 'scan']);
+            Route::post('me/join', [JoinController::class, 'joinExisting']);
             Route::get('me/activity-history', [TraineeSelfController::class, 'activityHistory']);
 
             Route::post('me/training-history/{trainingHistory}/documents/{requiredDocumentId}/upload', [DocumentSubmissionController::class, 'uploadAsTrainee']);
@@ -138,6 +179,10 @@ Route::prefix('v1')->group(function () {
 
             Route::get('me/training-history/{trainingHistory}/evaluation', [RpEvaluationController::class, 'show']);
             Route::post('me/training-history/{trainingHistory}/evaluation', [RpEvaluationController::class, 'store']);
+
+            Route::get('me/training-history/{trainingHistory}/forms', [TrainingEvaluationController::class, 'mine']);
+            Route::get('me/training-history/{trainingHistory}/forms/{form}', [TrainingEvaluationController::class, 'show']);
+            Route::post('me/training-history/{trainingHistory}/forms/{form}', [TrainingEvaluationController::class, 'store']);
 
             Route::get('me/training-programs/{trainingProgram}/certificate', [CertificateController::class, 'mine']);
             Route::get('me/training-programs/{trainingProgram}/certificate/download', [CertificateController::class, 'downloadMine']);

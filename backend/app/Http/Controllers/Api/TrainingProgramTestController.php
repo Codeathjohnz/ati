@@ -44,6 +44,8 @@ class TrainingProgramTestController extends Controller
             'title' => ['required', 'string', 'max:150'],
             'instructions' => ['nullable', 'string'],
             'passing_score' => ['required', 'integer', 'min:0', 'max:100'],
+            // Whether trainees may review their answers (and see the correct ones) after submitting.
+            'allow_review' => ['sometimes', 'boolean'],
             'questions' => ['required', 'array', 'min:1'],
             'questions.*.type' => ['required', Rule::in(TestQuestion::TYPES)],
             'questions.*.question_text' => ['required', 'string'],
@@ -60,6 +62,7 @@ class TrainingProgramTestController extends Controller
                     'title' => $validated['title'],
                     'instructions' => $validated['instructions'] ?? null,
                     'passing_score' => $validated['passing_score'],
+                    ...(array_key_exists('allow_review', $validated) ? ['allow_review' => $validated['allow_review']] : []),
                     'created_by' => $request->user()->id,
                 ]
             );
@@ -117,6 +120,32 @@ class TrainingProgramTestController extends Controller
      * freely without trainees seeing it mid-edit, then publish once it's
      * actually ready.
      */
+    /**
+     * Turn answer review on/off for trainees. Separate from saving the test,
+     * because saving replaces the questions — and trainees' stored answers
+     * point at question ids, so a review switched on after they took the
+     * test must not touch the questions.
+     */
+    public function setReview(Request $request, TrainingProgram $trainingProgram, string $type)
+    {
+        $this->validateType($type);
+        $validated = $request->validate(['allow_review' => ['required', 'boolean']]);
+
+        $test = $trainingProgram->tests()->where('type', $type)->first();
+        abort_unless($test, 404, 'Save the test first.');
+        $test->update(['allow_review' => $validated['allow_review']]);
+
+        ActivityLog::record(
+            $request->user()->id,
+            'training_program_test.review_'.($validated['allow_review'] ? 'enabled' : 'disabled'),
+            'TrainingProgram',
+            $trainingProgram->id,
+            ($validated['allow_review'] ? 'Enabled' : 'Disabled').' answer review for the '.($type === TrainingProgramTest::TYPE_PRE ? 'Pre-Test' : 'Post-Test').' of "'.$trainingProgram->name.'".'
+        );
+
+        return response()->json($test->fresh('questions'));
+    }
+
     public function publish(Request $request, TrainingProgram $trainingProgram, string $type)
     {
         $this->validateType($type);

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DocumentSubmission;
 use App\Models\RequiredDocument;
 use App\Models\TraineeProfile;
+use App\Models\TraineeTestAttempt;
 use App\Models\TrainingHistory;
 
 /**
@@ -40,7 +41,15 @@ class DocumentComplianceService
             ->get()
             ->keyBy('required_document_id');
 
-        $documents = $requiredDocuments->map(function (RequiredDocument $doc) use ($submissions) {
+        // Which online tests (pre_test / post_test) this attendance already has an attempt for.
+        $takenOnline = TraineeTestAttempt::query()
+            ->where('training_history_id', $history->id)
+            ->join('training_program_tests', 'training_program_tests.id', '=', 'trainee_test_attempts.training_program_test_id')
+            ->pluck('training_program_tests.type')
+            ->unique()
+            ->all();
+
+        $documents = $requiredDocuments->map(function (RequiredDocument $doc) use ($submissions, $takenOnline) {
             $submission = $submissions->get($doc->id);
 
             return [
@@ -53,12 +62,18 @@ class DocumentComplianceService
                 'remarks' => $submission?->remarks,
                 'has_attachment' => (bool) $submission?->attachment_path,
                 'attachment_name' => $submission?->attachment_original_name,
+                // Taken online (one attempt only) — the trainee can review it, not retake it.
+                'test_taken' => in_array($doc->code, $takenOnline, true),
             ];
         })->values();
 
-        $overallStatus = $documents->every(fn ($d) => $d['review_status'] === DocumentSubmission::REVIEW_APPROVED) && $requiredDocuments->isNotEmpty()
-            ? 'Passed'
-            : 'Incomplete';
+        // Attendance imported from the RP evaluation dataset predates document
+        // tracking — report it as "Not Tracked" rather than as incomplete.
+        $overallStatus = $history->source === 'rp_evaluation_dataset'
+            ? 'Not Tracked'
+            : ($documents->every(fn ($d) => $d['review_status'] === DocumentSubmission::REVIEW_APPROVED) && $requiredDocuments->isNotEmpty()
+                ? 'Passed'
+                : 'Incomplete');
 
         return [
             'training_history_id' => $history->id,
@@ -94,7 +109,11 @@ class DocumentComplianceService
             return $evaluation;
         });
 
-        $overallStatus = $perTraining->every(fn ($e) => $e['overall_status'] === 'Passed') ? 'Passed' : 'Incomplete';
+        // Only trainings whose documents are tracked count toward compliance.
+        $tracked = $perTraining->reject(fn ($e) => $e['overall_status'] === 'Not Tracked');
+        $overallStatus = $tracked->isEmpty()
+            ? 'Not Tracked'
+            : ($tracked->every(fn ($e) => $e['overall_status'] === 'Passed') ? 'Passed' : 'Incomplete');
 
         return [
             'per_training' => $perTraining->values()->all(),

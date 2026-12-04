@@ -171,8 +171,30 @@ export function YesNoBadge({ value }: { value: boolean }) {
   return <Badge tone={value ? 'green' : 'red'}>{value ? 'Yes' : 'No'}</Badge>
 }
 
-export function ComplianceBadge({ status }: { status: 'Passed' | 'Incomplete' | 'No Records' }) {
-  return <Badge tone={status === 'Passed' ? 'green' : status === 'Incomplete' ? 'amber' : 'slate'}>{status}</Badge>
+export function ComplianceBadge({ status }: { status: 'Passed' | 'Incomplete' | 'No Records' | 'Not Tracked' }) {
+  return (
+    <Badge tone={status === 'Passed' ? 'green' : status === 'Incomplete' ? 'amber' : 'slate'}>
+      {status === 'Not Tracked' ? 'Not tracked (imported)' : status}
+    </Badge>
+  )
+}
+
+/** "Female, 34" / "Not specified" — imported trainees may lack sex or location. */
+export function sexAge(t: { sex: string | null; age: number | null }) {
+  return [t.sex ?? 'Sex not specified', t.age != null ? String(t.age) : null].filter(Boolean).join(', ')
+}
+
+export function placeOf(t: { city_municipality: string | null; province: string | null }) {
+  return [t.city_municipality, t.province].filter(Boolean).join(', ') || 'Location not specified'
+}
+
+export function ImportedBadge({ source }: { source?: string | null }) {
+  if (source !== 'rp_evaluation_dataset') return null
+  return (
+    <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700" title="Created from the RP evaluation dataset — complete this profile">
+      Imported
+    </span>
+  )
 }
 
 const reviewStatusLabels: Record<'pending' | 'approved' | 'needs_revision', string> = {
@@ -187,7 +209,10 @@ export function ReviewStatusBadge({ submitted, status }: { submitted: boolean; s
   return <Badge tone={tone}>{reviewStatusLabels[status]}</Badge>
 }
 
-export function ChainLevelStatusBadge({ completed }: { completed: boolean }) {
+/** Shows the analysis's own status when given ("Not Required", "Partially Complete (Gap)"…), not just complete/incomplete. */
+export function ChainLevelStatusBadge({ completed, status }: { completed: boolean; status?: string }) {
+  if (status === 'Not Required') return <Badge tone="slate">Not Required</Badge>
+  if (status === 'Partially Complete (Gap)') return <Badge tone="amber">Partially Complete (Gap)</Badge>
   return <Badge tone={completed ? 'green' : 'amber'}>{completed ? 'Complete' : 'Incomplete (Gap)'}</Badge>
 }
 

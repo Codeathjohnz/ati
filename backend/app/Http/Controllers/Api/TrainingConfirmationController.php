@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\TraineeProfile;
 use App\Models\TrainingConfirmation;
 use App\Models\TrainingProgram;
+use App\Models\TrainingRegistration;
 use Illuminate\Http\Request;
 
 class TrainingConfirmationController extends Controller
@@ -64,6 +65,18 @@ class TrainingConfirmationController extends Controller
             'status' => $validated['status'],
             'confirmed_at' => now(),
         ]);
+
+        // Confirming == joining: keep the training's master list in step.
+        if ($validated['status'] === TrainingConfirmation::STATUS_CONFIRMED) {
+            TrainingRegistration::firstOrCreate(
+                ['trainee_id' => $confirmation->trainee_id, 'training_program_id' => $confirmation->training_program_id],
+                ['registered_at' => now()]
+            );
+        } else {
+            TrainingRegistration::where('trainee_id', $confirmation->trainee_id)
+                ->where('training_program_id', $confirmation->training_program_id)
+                ->delete();
+        }
 
         ActivityLog::record(
             $request->user()->id,

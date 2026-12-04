@@ -7,6 +7,7 @@ use App\Http\Resources\TrainingProgramResource;
 use App\Http\Resources\TrainingRegistrationResource;
 use App\Models\ActivityLog;
 use App\Models\TraineeProfile;
+use App\Models\TrainingConfirmation;
 use App\Models\TrainingProgram;
 use App\Models\TrainingRegistration;
 use Illuminate\Http\Request;
@@ -44,16 +45,57 @@ class TrainingRegistrationController extends Controller
         ]);
     }
 
-    /** Trainee: register interest in a posted training. */
+    /**
+     * Trainee: every upcoming or ongoing training from every Project Officer
+     * — not just the one whose QR code they signed up through — each flagged
+     * with whether this trainee is already on its master list.
+     */
+    public function upcoming(Request $request)
+    {
+        $trainee = $this->resolveOwnTrainee($request);
+        $registeredAt = TrainingRegistration::where('trainee_id', $trainee->id)->pluck('registered_at', 'training_program_id');
+
+        $trainings = TrainingProgram::with('creator:id,name')
+            ->withCount('registrations')
+            ->whereIn('status', TrainingProgram::JOINABLE_STATUSES)
+            ->where(fn ($q) => $q->whereDate('end_date', '>=', today())
+                ->orWhere(fn ($q) => $q->whereNull('end_date')->whereDate('start_date', '>=', today()->subDay())))
+            ->orderBy('start_date')
+            ->get();
+
+        return response()->json([
+            'data' => $trainings->map(fn (TrainingProgram $program) => [
+                ...(new TrainingProgramResource($program))->toArray($request),
+                'organizer' => $program->creator?->name,
+                'is_registered' => $registeredAt->has($program->id),
+                'registered_at' => $registeredAt->get($program->id)?->toIso8601String(),
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * Trainee: join a training — puts them on its master list (what the
+     * officer prints for the Resource Person) and marks them confirmed.
+     */
     public function register(Request $request, TrainingProgram $trainingProgram)
     {
-        abort_unless($trainingProgram->is_posted, 422, 'This training is not open for registration.');
+        abort_if($trainingProgram->status === 'cancelled', 422, 'This training has been cancelled.');
+        abort_unless(
+            $trainingProgram->is_posted || in_array($trainingProgram->status, TrainingProgram::JOINABLE_STATUSES, true),
+            422,
+            'This training is no longer open for joining.'
+        );
 
         $trainee = $this->resolveOwnTrainee($request);
 
         $registration = TrainingRegistration::firstOrCreate(
             ['trainee_id' => $trainee->id, 'training_program_id' => $trainingProgram->id],
             ['registered_at' => now()]
+        );
+
+        TrainingConfirmation::updateOrCreate(
+            ['trainee_id' => $trainee->id, 'training_program_id' => $trainingProgram->id],
+            ['status' => TrainingConfirmation::STATUS_CONFIRMED, 'confirmed_at' => now()]
         );
 
         ActivityLog::record(
@@ -75,6 +117,10 @@ class TrainingRegistrationController extends Controller
         TrainingRegistration::where('trainee_id', $trainee->id)
             ->where('training_program_id', $trainingProgram->id)
             ->delete();
+
+        TrainingConfirmation::where('trainee_id', $trainee->id)
+            ->where('training_program_id', $trainingProgram->id)
+            ->update(['status' => TrainingConfirmation::STATUS_DECLINED, 'confirmed_at' => now()]);
 
         ActivityLog::record(
             $request->user()->id,

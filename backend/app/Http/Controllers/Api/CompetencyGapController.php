@@ -43,13 +43,28 @@ class CompetencyGapController extends Controller
 
             return [
                 'trainee' => new TraineeProfileResource($trainee),
+                'basis' => $summary['basis'],
                 'gap_count' => $summary['gap_count'],
                 'gaps' => $summary['gaps'],
+                'missing_course_count' => $summary['missing_course_count'],
+                'commodities' => collect($summary['commodities'])->map(fn ($c) => [
+                    'id' => $c['id'],
+                    'name' => $c['name'],
+                    'competency_level' => $c['competency_level'],
+                    'percent' => $c['percent'],
+                    'missing_courses' => array_column($c['missing_courses'], 'name'),
+                ])->all(),
             ];
         });
 
         if ($chainLevelFilter) {
             $rows = $rows->filter(fn ($row) => in_array($chainLevelFilter, $row['gaps'], true))->values();
+        }
+
+        // Trainees who trained in this commodity (and their standing in it).
+        if ($request->filled('commodity_id')) {
+            $commodityId = $request->integer('commodity_id');
+            $rows = $rows->filter(fn ($row) => collect($row['commodities'])->contains('id', $commodityId))->values();
         }
 
         // Always the same shape, whether or not chain_level narrowed the page's

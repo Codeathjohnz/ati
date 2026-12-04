@@ -1,10 +1,13 @@
 import { apiClient } from './client'
-import type { CompetencyGapSummary, TraineeProfile } from '../types'
+import type { CompetencyGapSummary, CompetencyLevel, TraineeProfile } from '../types'
 
 export interface CompetencyGapListRow {
   trainee: TraineeProfile
+  basis: 'standard' | 'default'
   gap_count: number
   gaps: string[]
+  missing_course_count: number
+  commodities: Array<{ id: number; name: string; competency_level: CompetencyLevel | null; percent: number | null; missing_courses: string[] }>
 }
 
 export interface CompetencyGapListFilters {
@@ -12,6 +15,7 @@ export interface CompetencyGapListFilters {
   city_municipality?: string
   sex?: string
   chain_level?: string
+  commodity_id?: string
   page?: number
   per_page?: number
 }

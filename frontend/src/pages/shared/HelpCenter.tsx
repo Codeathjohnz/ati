@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { helpApi } from '../../api/help'
@@ -31,6 +32,17 @@ export default function HelpCenter() {
           {downloading ? 'Preparing…' : '⬇️ Download PDF'}
         </Button>
       </div>
+
+      <Link
+        to="/competency-framework"
+        className="flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-5 py-4 text-sm hover:bg-brand-100"
+      >
+        <span>
+          <span className="block font-semibold text-slate-900">📐 Competency Framework</span>
+          <span className="text-slate-600">How competency gaps are computed, why not every training needs all five chain levels, and where gaps appear in the system.</span>
+        </span>
+        <span aria-hidden className="text-brand-700">→</span>
+      </Link>
 
       <Card className="p-6">
         <div dangerouslySetInnerHTML={{ __html: data.html }} />

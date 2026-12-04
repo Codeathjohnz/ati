@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import clsx from 'clsx'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { traineeSelfApi } from '../../api/traineeSelf'
 import { rpEvaluationsApi } from '../../api/rpEvaluations'
 import { extractErrorMessage } from '../../api/client'
@@ -20,14 +21,21 @@ export default function EvaluationForm() {
     queryKey: ['trainee', 'me', 'activity-history'],
     queryFn: traineeSelfApi.activityHistory,
   })
-  const { data: existing, isLoading: loadingExisting } = useQuery({
+  const queryClient = useQueryClient()
+  const { data: status, isLoading: loadingExisting } = useQuery({
     queryKey: ['trainee', 'me', 'training-history', historyId, 'evaluation'],
     queryFn: () => rpEvaluationsApi.mine(historyId),
     enabled: !!historyId,
   })
 
   const history = activity?.training_history.find((h) => h.id === historyId)
-  const topics = useMemo(() => history?.training_program?.topics ?? [], [history])
+  const rps = useMemo(() => status?.resource_persons ?? [], [status])
+
+  // One evaluation per Resource Person: start with the first one not yet evaluated.
+  const [selected, setSelected] = useState<number | null>(null)
+  const current = selected ?? Math.max(0, rps.findIndex((r) => !r.submitted))
+  const rp = rps[current]
+  const topics = useMemo(() => rp?.topics ?? [], [rp])
 
   const [topicRatings, setTopicRatings] = useState<Partial<TopicRating>[]>([])
   const [likert, setLikert] = useState<Record<string, number>>({})
@@ -36,13 +44,20 @@ export default function EvaluationForm() {
   const [remarks, setRemarks] = useState('')
   const [error, setError] = useState<string | null>(null)
 
+  // A fresh form for each RP.
   useEffect(() => {
     setTopicRatings(topics.map((t) => ({ topic: t.name })))
-  }, [topics])
+    setLikert({})
+    setLiked('')
+    setDisliked('')
+    setRemarks('')
+    setError(null)
+  }, [topics, current])
 
   const submitMutation = useMutation({
     mutationFn: () =>
       rpEvaluationsApi.submit(historyId, {
+        resource_person: rp?.name ?? null,
         topic_ratings: topicRatings as TopicRating[],
         clarity_objectives: likert.clarity_objectives,
         topic_organization: likert.topic_organization,
@@ -58,19 +73,78 @@ export default function EvaluationForm() {
         disliked_about_rp: disliked || null,
         other_remarks: remarks || null,
       }),
-    onSuccess: () => navigate('/trainee/training-history'),
+    onSuccess: async () => {
+      queryClient.invalidateQueries({ queryKey: ['trainee', 'me', 'activity-history'] })
+      const fresh = await queryClient.fetchQuery({
+        queryKey: ['trainee', 'me', 'training-history', historyId, 'evaluation'],
+        queryFn: () => rpEvaluationsApi.mine(historyId),
+      })
+      const next = fresh.resource_persons.findIndex((r) => !r.submitted)
+      if (next === -1) {
+        navigate('/trainee/training-history')
+      } else {
+        setSelected(next) // on to the next Resource Person
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+    },
     onError: (err) => setError(extractErrorMessage(err, 'Could not submit your evaluation.')),
   })
 
   if (loadingActivity || loadingExisting) return <LoadingBlock />
-  if (!history) return <ErrorBlock message="That training record could not be found." />
+  if (!history || !rp) return <ErrorBlock message="That training record could not be found." />
 
-  if (existing) {
+  const done = rps.filter((r) => r.submitted).length
+  const header = (
+    <div className="space-y-3">
+      <div>
+        <h1 className="text-xl font-semibold text-slate-900">Resource Person Evaluation Form</h1>
+        <p className="text-sm text-slate-500">
+          {history.training_program?.name}
+          {history.date_attended && <> &middot; {history.date_attended}</>}
+        </p>
+      </div>
+      {rps.length > 1 && (
+        <div className="rounded-xl border border-slate-200 bg-white p-3">
+          <p className="mb-2 text-xs font-medium text-slate-500">
+            This training had {rps.length} resource persons — evaluate each one ({done} of {rps.length} done)
+          </p>
+          <div className="flex flex-wrap gap-2" role="tablist">
+            {rps.map((r, i) => (
+              <button
+                key={r.name ?? i}
+                type="button"
+                role="tab"
+                aria-selected={i === current}
+                onClick={() => setSelected(i)}
+                className={clsx(
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition',
+                  i === current
+                    ? 'border-brand-600 bg-brand-600 text-white'
+                    : r.submitted
+                      ? 'border-green-200 bg-green-50 text-green-800'
+                      : 'border-slate-300 bg-white text-slate-700 hover:border-brand-400',
+                )}
+              >
+                {r.submitted ? '✔' : <span className="text-xs opacity-70">{i + 1}</span>} {r.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+
+  if (rp.submitted) {
     return (
-      <Card className="p-6 text-center">
-        <p className="text-base font-semibold text-brand-700">You've already submitted this evaluation.</p>
-        <p className="mt-1 text-sm text-slate-500">Thank you for your feedback on {history.training_program?.name}.</p>
-      </Card>
+      <div className="space-y-6">
+        {header}
+        <Card className="p-6 text-center">
+          <p className="text-base font-semibold text-brand-700">You've already evaluated {rp.name ?? 'the resource person'}.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {done === rps.length ? `Thank you for your feedback on ${history.training_program?.name}.` : 'Pick another resource person above to continue.'}
+          </p>
+        </Card>
+      </div>
     )
   }
 
@@ -84,14 +158,19 @@ export default function EvaluationForm() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">Resource Person Evaluation Form</h1>
-        <p className="text-sm text-slate-500">
-          {history.training_program?.name}
-          {history.training_program?.resource_person_name && <> &middot; Resource Person: {history.training_program.resource_person_name}</>}
-          {history.date_attended && <> &middot; {history.date_attended}</>}
-        </p>
-      </div>
+      {header}
+
+      {rp.name && (
+        <div className="flex items-center gap-3 rounded-xl bg-brand-50 px-4 py-3 ring-1 ring-brand-100">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white">
+            {rp.name.replace(/^(Dr|Engr|Mr|Ms|Mrs|Prof)\.?\s+/i, '').charAt(0)}
+          </span>
+          <div>
+            <p className="text-xs text-brand-800">Resource Person</p>
+            <p className="font-semibold text-slate-900">{rp.name}</p>
+          </div>
+        </div>
+      )}
 
       {error && <ErrorBlock message={error} />}
 
@@ -175,7 +254,11 @@ export default function EvaluationForm() {
       </Card>
 
       <Button className="w-full justify-center" onClick={() => submitMutation.mutate()} disabled={!canSubmit}>
-        {submitMutation.isPending ? 'Submitting…' : 'Submit Evaluation'}
+        {submitMutation.isPending
+          ? 'Submitting…'
+          : rps.length > 1 && done < rps.length - 1
+            ? `Submit & evaluate the next resource person`
+            : 'Submit Evaluation'}
       </Button>
     </div>
   )

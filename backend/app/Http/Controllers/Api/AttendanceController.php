@@ -53,6 +53,12 @@ class AttendanceController extends Controller
             abort(422, 'This attendance code is invalid.');
         }
 
+        // Registration QR tokens are encrypted with the same key; only a
+        // purpose-less (attendance) token may record attendance.
+        if (is_array($payload) && isset($payload['purpose'])) {
+            abort(422, 'This is a registration code, not an attendance code. Ask your Project Officer for the attendance QR.');
+        }
+
         if (! is_array($payload) || ($payload['expires_at'] ?? 0) < now()->timestamp) {
             abort(422, 'This attendance code has expired. Ask your Project Officer for a new one.');
         }

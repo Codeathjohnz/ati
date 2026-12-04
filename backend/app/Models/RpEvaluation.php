@@ -26,6 +26,7 @@ class RpEvaluation extends Model
     protected $fillable = [
         'trainee_id',
         'training_history_id',
+        'resource_person',
         'topic_ratings',
         'clarity_objectives',
         'topic_organization',

@@ -19,6 +19,10 @@ export interface VerificationResult {
   certificate_number?: string
   trainee_name?: string
   training_program_name?: string
+  training_start_date?: string | null
+  training_end_date?: string | null
+  venue?: string | null
+  issued_by?: string
   issued_at?: string
   chain_levels?: CertificateChainLevel[]
 }

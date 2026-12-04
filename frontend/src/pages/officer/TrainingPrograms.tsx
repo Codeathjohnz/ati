@@ -1,19 +1,28 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import clsx from 'clsx'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { trainingProgramsApi, type TrainingProgramPayload } from '../../api/trainingPrograms'
 import { trainingProgramTestsApi } from '../../api/tests'
-import { trainingRegistrationsApi } from '../../api/trainingRegistrations'
 import { attendanceApi } from '../../api/attendance'
 import { metaApi } from '../../api/meta'
+import RegistrationQrPanel from '../../components/RegistrationQrPanel'
+import MasterList from '../../components/MasterList'
+import ResourcePersonsEditor from '../../components/ResourcePersonsEditor'
+import { EvaluationChecklist, EvaluationResults } from '../../components/EvaluationForms'
+import PosterPicker from '../../components/PosterPicker'
+import { competencyStandardsApi } from '../../api/competencyStandards'
 import { extractErrorMessage } from '../../api/client'
-import type { TestQuestion, TestType, TrainingProgram, TrainingTopic } from '../../types'
+import type { TestQuestion, TestType, TrainingProgram } from '../../types'
 import { Badge, Button, Card, ErrorBlock, Field, Input, LoadingBlock, Modal, Pagination, Select, Textarea } from '../../components/ui'
 
 const emptyForm: TrainingProgramPayload = {
   name: '',
   description: '',
   resource_person_name: '',
+  resource_persons: [''],
   topics: [],
+  // A typical training: the RP and the Overall evaluation. The officer adjusts the checklist.
+  required_evaluations: ['rp_evaluation', 'overall_evaluation'],
   chain_levels: ['Production'],
   venue: '',
   start_date: '',
@@ -32,6 +41,16 @@ const statusTone: Record<string, 'slate' | 'green' | 'amber' | 'blue'> = {
 export default function TrainingPrograms() {
   const queryClient = useQueryClient()
   const [page, setPage] = useState(1)
+  const [statusTab, setStatusTab] = useState<string>('all')
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [commodityId, setCommodityId] = useState('')
+  const [chainLevel, setChainLevel] = useState('')
+  useEffect(() => {
+    const t = window.setTimeout(() => { setDebouncedSearch(search.trim()); setPage(1) }, 300)
+    return () => window.clearTimeout(t)
+  }, [search])
+  const { data: standards } = useQuery({ queryKey: ['competency-standards'], queryFn: competencyStandardsApi.list })
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<TrainingProgram | null>(null)
   const [form, setForm] = useState<TrainingProgramPayload>(emptyForm)
@@ -39,22 +58,40 @@ export default function TrainingPrograms() {
   const [testsProgram, setTestsProgram] = useState<TrainingProgram | null>(null)
   const [registrantsProgram, setRegistrantsProgram] = useState<TrainingProgram | null>(null)
   const [qrProgram, setQrProgram] = useState<TrainingProgram | null>(null)
+  const [shareProgram, setShareProgram] = useState<TrainingProgram | null>(null)
+  const [evalProgram, setEvalProgram] = useState<TrainingProgram | null>(null)
 
   const { data: meta } = useQuery({ queryKey: ['meta'], queryFn: metaApi.get })
   const { data, isLoading } = useQuery({
-    queryKey: ['training-programs', page],
-    queryFn: () => trainingProgramsApi.list({ page }),
+    queryKey: ['training-programs', page, statusTab, debouncedSearch, commodityId, chainLevel],
+    queryFn: () =>
+      trainingProgramsApi.list({
+        page,
+        q: debouncedSearch || undefined,
+        commodity_id: commodityId || undefined,
+        chain_level: chainLevel || undefined,
+        status: ['upcoming', 'ongoing', 'completed', 'cancelled'].includes(statusTab) ? statusTab : undefined,
+        has_participants: statusTab === 'has_participants',
+      }),
+    placeholderData: (prev) => prev,
   })
 
-  const createMutation = useMutation({
-    mutationFn: trainingProgramsApi.create,
+  const [posterFile, setPosterFile] = useState<File | null>(null)
+  const [posterRemoved, setPosterRemoved] = useState(false)
+
+  // Save the training, then its poster (a new training only has an id after the first call).
+  const saveMutation = useMutation({
+    mutationFn: async (payload: TrainingProgramPayload) => {
+      const saved = editing ? await trainingProgramsApi.update(editing.id, payload) : await trainingProgramsApi.create(payload)
+      if (posterFile) await trainingProgramsApi.uploadPoster(saved.id, posterFile)
+      else if (posterRemoved && editing?.poster_url) await trainingProgramsApi.removePoster(saved.id)
+      return saved
+    },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['training-programs'] }); close() },
-    onError: (err) => setError(extractErrorMessage(err)),
-  })
-  const updateMutation = useMutation({
-    mutationFn: (payload: TrainingProgramPayload) => trainingProgramsApi.update(editing!.id, payload),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['training-programs'] }); close() },
-    onError: (err) => setError(extractErrorMessage(err)),
+    onError: (err) => {
+      queryClient.invalidateQueries({ queryKey: ['training-programs'] })
+      setError(extractErrorMessage(err))
+    },
   })
   const deleteMutation = useMutation({
     mutationFn: (id: number) => trainingProgramsApi.remove(id),
@@ -64,18 +101,25 @@ export default function TrainingPrograms() {
   function openCreate() {
     setEditing(null)
     setForm(emptyForm)
+    setPosterFile(null)
+    setPosterRemoved(false)
     setError(null)
     setModalOpen(true)
   }
 
   function openEdit(p: TrainingProgram) {
     setEditing(p)
+    setPosterFile(null)
+    setPosterRemoved(false)
     setForm({
       name: p.name,
       description: p.description ?? '',
       resource_person_name: p.resource_person_name ?? '',
+      resource_persons: p.resource_persons?.length ? p.resource_persons : [''],
       topics: p.topics ?? [],
-      chain_levels: p.chain_levels,
+      required_evaluations: p.required_evaluations ?? ['rp_evaluation'],
+      chain_levels: p.chain_levels.slice(0, 1),
+      training_course_id: p.training_course_id ?? null,
       venue: p.venue ?? '',
       start_date: p.start_date,
       end_date: p.end_date ?? '',
@@ -92,9 +136,12 @@ export default function TrainingPrograms() {
 
   function handleSubmit() {
     setError(null)
-    const payload = { ...form, topics: (form.topics ?? []).filter((t) => t.name.trim() !== '') }
-    if (editing) updateMutation.mutate(payload)
-    else createMutation.mutate(payload)
+    const resource_persons = (form.resource_persons ?? []).map((n) => n.trim()).filter(Boolean)
+    // The list is the source of truth; the server rebuilds the printable "A; B; C" text from it.
+    const { resource_person_name: _legacy, ...rest } = form
+    void _legacy
+    const payload = { ...rest, resource_persons, topics: (form.topics ?? []).filter((t) => t.name.trim() !== '') }
+    saveMutation.mutate(payload)
   }
 
   return (
@@ -107,6 +154,46 @@ export default function TrainingPrograms() {
         <Button onClick={openCreate}>+ New Training Program</Button>
       </div>
 
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter by status">
+          {[
+            ['all', 'All'],
+            ['ongoing', 'Happening now'],
+            ['upcoming', 'Upcoming'],
+            ['has_participants', 'Has participants'],
+            ['completed', 'Completed'],
+            ['cancelled', 'Cancelled'],
+          ].map(([key, label]) => {
+            const count = data?.status_counts?.[key]
+            return (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={statusTab === key}
+                onClick={() => { setStatusTab(key); setPage(1) }}
+                className={clsx(
+                  'rounded-full px-3 py-1.5 text-xs font-medium transition',
+                  statusTab === key ? 'bg-brand-600 text-white' : 'border border-slate-300 bg-white text-slate-600 hover:bg-slate-50',
+                )}
+              >
+                {label}{count !== undefined && <span className={clsx('ml-1.5', statusTab === key ? 'text-brand-100' : 'text-slate-400')}>{count}</span>}
+              </button>
+            )
+          })}
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Input placeholder="Search training name…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Select value={commodityId} onChange={(e) => { setCommodityId(e.target.value); setPage(1) }} aria-label="Commodity">
+            <option value="">All commodities</option>
+            {standards?.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </Select>
+          <Select value={chainLevel} onChange={(e) => { setChainLevel(e.target.value); setPage(1) }} aria-label="Chain level">
+            <option value="">All chain levels</option>
+            {(meta?.chain_levels ?? ['Production', 'Post-Harvest', 'Processing', 'Marketing', 'Consumption']).map((l) => <option key={l} value={l}>{l}</option>)}
+          </Select>
+        </div>
+      </div>
+
       <Card>
         {isLoading && <LoadingBlock />}
         {data && (
@@ -115,47 +202,74 @@ export default function TrainingPrograms() {
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
-                    <th className="px-5 py-2.5">Name</th>
-                    <th className="px-5 py-2.5">Chain Level</th>
-                    <th className="px-5 py-2.5">Dates</th>
-                    <th className="px-5 py-2.5">Attendees</th>
-                    <th className="px-5 py-2.5">Registrants</th>
-                    <th className="px-5 py-2.5">Status</th>
-                    <th className="px-5 py-2.5" />
+                    <th className="min-w-[18rem] px-5 py-2.5">Training</th>
+                    <th className="px-4 py-2.5">Chain Level</th>
+                    <th className="px-4 py-2.5">Dates</th>
+                    <th className="px-4 py-2.5 text-right">Attendees</th>
+                    <th className="px-4 py-2.5 text-right">Registrants</th>
+                    <th className="px-4 py-2.5" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {data.data.map((p) => (
-                    <tr key={p.id}>
-                      <td className="px-5 py-3 font-medium text-slate-800">{p.name}</td>
-                      <td className="px-5 py-3 text-slate-600">{p.chain_levels.join(', ')}</td>
-                      <td className="px-5 py-3 text-slate-600">{p.start_date}{p.end_date ? ` – ${p.end_date}` : ''}</td>
-                      <td className="px-5 py-3 text-slate-600">{p.attendee_count ?? 0}</td>
-                      <td className="px-5 py-3 text-slate-600">
-                        <button className="underline decoration-dotted hover:text-brand-700" onClick={() => setRegistrantsProgram(p)}>
-                          {p.registration_count ?? 0}
-                        </button>
-                        {p.is_posted && <Badge tone="blue" className="ml-2">Posted</Badge>}
-                      </td>
-                      <td className="px-5 py-3"><Badge tone={statusTone[p.status]}>{p.status}</Badge></td>
-                      <td className="px-5 py-3 text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button size="sm" variant="secondary" onClick={() => setQrProgram(p)}>Attendance QR</Button>
-                          <Button size="sm" variant="secondary" onClick={() => setTestsProgram(p)}>Tests</Button>
-                          <Button size="sm" variant="secondary" onClick={() => openEdit(p)}>Edit</Button>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            onClick={() => { if (confirm(`Delete "${p.name}"?`)) deleteMutation.mutate(p.id) }}
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {data.data.map((p, i) => {
+                    const active = isActive(p)
+                    const prevActive = i > 0 && isActive(data.data[i - 1])
+                    return (
+                      <Fragment key={p.id}>
+                        {i === 0 && active && <GroupRow label="Active & joined trainings" />}
+                        {!active && (i === 0 || prevActive) && <GroupRow label="Past & other trainings" />}
+                        <tr className={active ? 'bg-brand-50/50' : undefined}>
+                          <td className={clsx('px-5 py-3', active && 'border-l-4 border-brand-500')}>
+                            <div className="flex items-center gap-3">
+                              {p.poster_url ? (
+                                <img src={p.poster_url} alt="" className="h-14 w-11 shrink-0 rounded-md border border-slate-200 object-cover" loading="lazy" />
+                              ) : (
+                                <div className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md border border-dashed border-slate-200 text-slate-300" aria-hidden>🖼️</div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="font-medium leading-snug text-slate-800">{p.name}</p>
+                                <div className="mt-1 flex flex-wrap gap-1.5">
+                                  {p.status === 'ongoing' && <Badge tone="amber">Happening now</Badge>}
+                                  {p.status === 'upcoming' && <Badge tone="blue">Upcoming</Badge>}
+                                  {(p.status === 'completed' || p.status === 'cancelled') && <Badge tone={statusTone[p.status]}>{p.status}</Badge>}
+                                  {(p.registration_count ?? 0) > 0 && <Badge tone="green">{p.registration_count} joined</Badge>}
+                                  {p.is_posted && <Badge tone="slate">Posted</Badge>}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-slate-600">{p.chain_levels.join(', ')}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                            {p.start_date}
+                            {p.end_date && p.end_date !== p.start_date && <span className="block text-xs text-slate-400">to {p.end_date}</span>}
+                          </td>
+                          <td className="px-4 py-3 text-right tabular-nums text-slate-600">{p.attendee_count ?? 0}</td>
+                          <td className="px-4 py-3 text-right tabular-nums">
+                            <button className="text-slate-700 underline decoration-dotted hover:text-brand-700" onClick={() => setRegistrantsProgram(p)} title="Open master list">
+                              {p.registration_count ?? 0}
+                            </button>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                              <Button size="sm" onClick={() => setShareProgram(p)}>Registration QR</Button>
+                              <Button size="sm" variant="secondary" onClick={() => openEdit(p)}>Edit</Button>
+                              <MoreMenu
+                                items={[
+                                  { label: 'Attendance QR', onClick: () => setQrProgram(p) },
+                                  { label: 'Pre-/Post-Tests', onClick: () => setTestsProgram(p) },
+                                  { label: 'Evaluation forms', onClick: () => setEvalProgram(p) },
+                                  { label: 'Master list', onClick: () => setRegistrantsProgram(p) },
+                                  { label: 'Delete', danger: true, onClick: () => { if (confirm(`Delete "${p.name}"?`)) deleteMutation.mutate(p.id) } },
+                                ]}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      </Fragment>
+                    )
+                  })}
                   {data.data.length === 0 && (
-                    <tr><td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-400">No training programs yet.</td></tr>
+                    <tr><td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">{statusTab !== 'all' || debouncedSearch || commodityId || chainLevel ? 'No trainings match these filters.' : 'No training programs yet.'}</td></tr>
                   )}
                 </tbody>
               </table>
@@ -171,45 +285,39 @@ export default function TrainingPrograms() {
           <Field label="Program Name">
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
           </Field>
+          <Field label="Poster (optional)">
+            <PosterPicker
+              currentUrl={editing?.poster_url}
+              file={posterFile}
+              removed={posterRemoved}
+              onPick={(f) => { setPosterFile(f); setPosterRemoved(false) }}
+              onRemove={() => { setPosterFile(null); setPosterRemoved(true) }}
+            />
+          </Field>
           <Field label="Description">
             <Textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </Field>
-          <Field label="Resource Person Name">
-            <Input
-              value={form.resource_person_name}
-              onChange={(e) => setForm({ ...form, resource_person_name: e.target.value })}
-              placeholder="Who is delivering this training?"
-            />
-          </Field>
-          <Field label="Topics Discussed">
-            <TopicsEditor
+          <Field label="Resource Persons & their topics">
+            <ResourcePersonsEditor
+              names={form.resource_persons ?? []}
               topics={form.topics ?? []}
-              onChange={(topics) => setForm({ ...form, topics })}
+              onChange={(resource_persons, topics) => setForm({ ...form, resource_persons, topics })}
             />
           </Field>
+          <Field label="Evaluation forms participants must fill">
+            <EvaluationChecklist
+              value={form.required_evaluations ?? []}
+              onChange={(required_evaluations) => setForm({ ...form, required_evaluations })}
+            />
+          </Field>
+          <CourseFields
+            key={editing?.id ?? `new-${modalOpen}`}
+            courseId={form.training_course_id ?? null}
+            chainLevel={form.chain_levels[0] ?? 'Production'}
+            chainLevels={meta?.chain_levels ?? ['Production', 'Post-Harvest', 'Processing', 'Marketing', 'Consumption']}
+            onChange={(courseId, level) => setForm({ ...form, training_course_id: courseId, chain_levels: [level] })}
+          />
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Chain Level(s)">
-              <div className="space-y-1.5 rounded-lg border border-slate-300 p-2.5">
-                {(meta?.chain_levels ?? ['Production', 'Post-Harvest', 'Processing', 'Marketing', 'Consumption']).map((c) => (
-                  <label key={c} className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={form.chain_levels.includes(c)}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          chain_levels: e.target.checked
-                            ? [...form.chain_levels, c]
-                            : form.chain_levels.filter((level) => level !== c),
-                        })
-                      }
-                      className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-                    />
-                    {c}
-                  </label>
-                ))}
-              </div>
-            </Field>
             <Field label="Status">
               <Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
                 {(meta?.training_statuses ?? ['upcoming', 'ongoing', 'completed', 'cancelled']).map((s) => (
@@ -241,9 +349,9 @@ export default function TrainingPrograms() {
           <Button
             className="w-full"
             onClick={handleSubmit}
-            disabled={!form.name || !form.start_date || form.chain_levels.length === 0 || createMutation.isPending || updateMutation.isPending}
+            disabled={!form.name || !form.start_date || form.chain_levels.length === 0 || saveMutation.isPending}
           >
-            {editing ? 'Save Changes' : 'Create Training Program'}
+            {saveMutation.isPending ? (posterFile ? 'Saving & uploading poster…' : 'Saving…') : editing ? 'Save Changes' : 'Create Training Program'}
           </Button>
         </div>
       </Modal>
@@ -258,11 +366,21 @@ export default function TrainingPrograms() {
       </Modal>
 
       <Modal
+        open={evalProgram !== null}
+        onClose={() => setEvalProgram(null)}
+        title={evalProgram ? `Evaluation Forms — ${evalProgram.name}` : 'Evaluation Forms'}
+        wide
+      >
+        {evalProgram && <EvaluationResults program={evalProgram} onEdit={() => { const p = evalProgram; setEvalProgram(null); openEdit(p) }} />}
+      </Modal>
+
+      <Modal
         open={registrantsProgram !== null}
         onClose={() => setRegistrantsProgram(null)}
-        title={registrantsProgram ? `Registrants — ${registrantsProgram.name}` : 'Registrants'}
+        title={registrantsProgram ? `Master List — ${registrantsProgram.name}` : 'Master List'}
+        wide
       >
-        {registrantsProgram && <RegistrantsList trainingProgramId={registrantsProgram.id} />}
+        {registrantsProgram && <MasterList program={registrantsProgram} />}
       </Modal>
 
       <Modal
@@ -272,7 +390,142 @@ export default function TrainingPrograms() {
       >
         {qrProgram && <AttendanceQrPanel trainingProgramId={qrProgram.id} />}
       </Modal>
+
+      <Modal
+        open={shareProgram !== null}
+        onClose={() => {
+          if (shareProgram) queryClient.invalidateQueries({ queryKey: ['training-programs'] })
+          setShareProgram(null)
+        }}
+        title={shareProgram ? `Registration QR — ${shareProgram.name}` : 'Registration QR'}
+      >
+        {shareProgram && <RegistrationQrPanel program={shareProgram} />}
+      </Modal>
     </div>
+  )
+}
+
+/**
+ * Commodity → course picker. The course (from the Competency Standards)
+ * decides the training's single chain level; without a course the officer
+ * picks exactly one level.
+ */
+function CourseFields({
+  courseId,
+  chainLevel,
+  chainLevels,
+  onChange,
+}: {
+  courseId: number | null
+  chainLevel: string
+  chainLevels: string[]
+  onChange: (courseId: number | null, chainLevel: string) => void
+}) {
+  const { data } = useQuery({ queryKey: ['competency-standards'], queryFn: competencyStandardsApi.list })
+  const commodities = data?.data ?? []
+  const currentCommodity = commodities.find((c) => c.courses.some((x) => x.id === courseId))
+  const [commodityId, setCommodityId] = useState<number | null>(null)
+  const shownCommodityId = commodityId ?? currentCommodity?.id ?? null
+  const commodity = commodities.find((c) => c.id === shownCommodityId)
+  const course = commodity?.courses.find((x) => x.id === courseId)
+
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <p className="text-xs text-slate-500">
+        Link the training to its course so trainees' competency gaps count it.{' '}
+        <a href="/competency-framework" target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline">Why?</a>
+      </p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label="Commodity">
+          <Select
+            value={shownCommodityId ?? ''}
+            onChange={(e) => { setCommodityId(e.target.value ? Number(e.target.value) : null); onChange(null, chainLevel) }}
+          >
+            <option value="">— Not linked —</option>
+            {commodities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Course">
+          <Select
+            value={courseId ?? ''}
+            disabled={!commodity}
+            onChange={(e) => {
+              const picked = commodity?.courses.find((x) => x.id === Number(e.target.value))
+              onChange(picked ? picked.id : null, picked ? picked.chain_level : chainLevel)
+            }}
+          >
+            <option value="">{commodity ? 'Choose the course…' : 'Choose a commodity first'}</option>
+            {chainLevels.map((level) => {
+              const courses = commodity?.courses.filter((x) => x.chain_level === level) ?? []
+              return courses.length > 0 ? (
+                <optgroup key={level} label={level}>
+                  {courses.map((x) => <option key={x.id} value={x.id}>{x.name}{x.is_required ? '' : ' (optional)'}</option>)}
+                </optgroup>
+              ) : null
+            })}
+          </Select>
+        </Field>
+      </div>
+      <Field label="Chain level">
+        {course ? (
+          <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+            <strong>{course.chain_level}</strong> <span className="text-slate-400">— set by the course ({course.is_required ? 'required' : 'optional'} for {commodity?.name})</span>
+          </p>
+        ) : (
+          <Select value={chainLevel} onChange={(e) => onChange(null, e.target.value)}>
+            {chainLevels.map((l) => <option key={l} value={l}>{l}</option>)}
+          </Select>
+        )}
+      </Field>
+    </div>
+  )
+}
+
+/** Ongoing/upcoming, or already has people on its master list — what officers act on. */
+function isActive(p: TrainingProgram) {
+  return p.status === 'ongoing' || p.status === 'upcoming' || (p.registration_count ?? 0) > 0
+}
+
+/** Small "More ▾" dropdown so secondary row actions don't stack the row tall. */
+function MoreMenu({ items }: { items: Array<{ label: string; onClick: () => void; danger?: boolean }> }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  return (
+    <div className="relative" ref={ref}>
+      <Button size="sm" variant="secondary" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
+        More ▾
+      </Button>
+      {open && (
+        <div role="menu" className="absolute right-0 z-30 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+          {items.map((it) => (
+            <button
+              key={it.label}
+              role="menuitem"
+              onClick={() => { setOpen(false); it.onClick() }}
+              className={clsx('block w-full px-3 py-2 text-left text-sm hover:bg-slate-50', it.danger ? 'text-red-600' : 'text-slate-700')}
+            >
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function GroupRow({ label }: { label: string }) {
+  return (
+    <tr className="bg-slate-50">
+      <td colSpan={6} className="px-5 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</td>
+    </tr>
   )
 }
 
@@ -292,57 +545,6 @@ function AttendanceQrPanel({ trainingProgramId }: { trainingProgramId: number })
         Trainees scan this with their phone camera to check in automatically — no app needed.
       </p>
       <p className="text-xs text-slate-400">Expires {new Date(data.expires_at).toLocaleString()}</p>
-    </div>
-  )
-}
-
-function RegistrantsList({ trainingProgramId }: { trainingProgramId: number }) {
-  const { data, isLoading } = useQuery({
-    queryKey: ['training-programs', trainingProgramId, 'registrations'],
-    queryFn: () => trainingRegistrationsApi.forTrainingProgram(trainingProgramId),
-  })
-
-  if (isLoading) return <LoadingBlock />
-
-  return (
-    <div className="divide-y divide-slate-100">
-      {data?.map((r) => (
-        <div key={r.id} className="flex items-center justify-between py-3 text-sm">
-          <span className="text-slate-800">{r.trainee?.full_name}</span>
-          <span className="text-xs text-slate-500">{new Date(r.registered_at).toLocaleDateString()}</span>
-        </div>
-      ))}
-      {data?.length === 0 && <p className="py-8 text-center text-sm text-slate-400">No one has registered for this training yet.</p>}
-    </div>
-  )
-}
-
-function TopicsEditor({ topics, onChange }: { topics: TrainingTopic[]; onChange: (topics: TrainingTopic[]) => void }) {
-  return (
-    <div className="space-y-2 rounded-lg border border-slate-300 p-2.5">
-      {topics.map((topic, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <Input
-            value={topic.name}
-            onChange={(e) => onChange(topics.map((t, idx) => (idx === i ? { ...t, name: e.target.value } : t)))}
-            placeholder="Topic name"
-            className="flex-1"
-          />
-          <Input
-            value={topic.duration ?? ''}
-            onChange={(e) => onChange(topics.map((t, idx) => (idx === i ? { ...t, duration: e.target.value } : t)))}
-            placeholder="Duration (e.g. 2 hrs)"
-            className="w-36"
-          />
-          <button type="button" className="text-xs text-red-600" onClick={() => onChange(topics.filter((_, idx) => idx !== i))}>
-            Remove
-          </button>
-        </div>
-      ))}
-      <Button size="sm" variant="ghost" onClick={() => onChange([...topics, { name: '', duration: '' }])}>
-        + Add Topic
-      </Button>
-      {topics.length === 0 && <p className="text-xs text-slate-400">No topics added yet — used for the Resource Person evaluation form.</p>}
     </div>
   )
 }
@@ -451,6 +653,13 @@ function TestEditor({ trainingProgramId, type }: { trainingProgramId: number; ty
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['training-programs', trainingProgramId, 'tests', type] }),
   })
 
+  // Its own call (not part of Save) so switching it on after trainees took the test never touches the questions.
+  const reviewMutation = useMutation({
+    mutationFn: (allow: boolean) => trainingProgramTestsApi.setReview(trainingProgramId, type, allow),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['training-programs', trainingProgramId, 'tests', type] }),
+    onError: (err) => setError(extractErrorMessage(err)),
+  })
+
   function updateQuestion(i: number, patch: Partial<TestQuestion>) {
     setQuestions((qs) => qs.map((q, idx) => (idx === i ? { ...q, ...patch } : q)))
   }
@@ -477,6 +686,28 @@ function TestEditor({ trainingProgramId, type }: { trainingProgramId: number; ty
               : "Trainees won't see this until you publish it."}
           </span>
         </div>
+      )}
+      {data?.exists && data.test && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-brand-600"
+            checked={data.test.allow_review ?? false}
+            disabled={reviewMutation.isPending}
+            onChange={(e) => reviewMutation.mutate(e.target.checked)}
+          />
+          <span className="text-sm">
+            <span className="font-medium text-slate-900">Let trainees review their answers</span>
+            <span className="block text-xs text-slate-500">
+              After submitting, trainees see each question with their answer and the correct one. Each test can still only be taken once.
+              {type === 'pre_test' && (
+                <span className="mt-1 block text-amber-700">
+                  Tip: if the post-test uses the same questions, keep this off until trainees have taken the post-test.
+                </span>
+              )}
+            </span>
+          </span>
+        </label>
       )}
       <Field label="Test Title">
         <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Production Basics Pre-Test" />

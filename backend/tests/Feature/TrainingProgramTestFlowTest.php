@@ -156,7 +156,7 @@ class TrainingProgramTestFlowTest extends TestCase
         $trainee = TraineeProfile::factory()->create(['user_id' => $traineeUser->id]);
         $history = TrainingHistory::factory()->create(['trainee_id' => $trainee->id, 'training_program_id' => $program->id]);
 
-        // Fail first: all three answers wrong.
+        // A failing attempt flags the document for revision.
         $this->actingAs($traineeUser, 'sanctum')->postJson(
             "/api/v1/trainee/me/training-history/{$history->id}/tests/pre_test/attempt",
             ['answers' => [
@@ -165,22 +165,64 @@ class TrainingProgramTestFlowTest extends TestCase
                 $questions['Name the first chain level.']->id => 'wrong',
             ]]
         )->assertOk();
+        $this->assertSame('needs_revision', DocumentSubmission::where('trainee_id', $trainee->id)->first()->review_status);
 
-        $submission = DocumentSubmission::where('trainee_id', $trainee->id)->first();
-        $this->assertSame('needs_revision', $submission->review_status);
-
-        // Retake and pass: all three answers correct — latest attempt wins.
-        $this->actingAs($traineeUser, 'sanctum')->postJson(
-            "/api/v1/trainee/me/training-history/{$history->id}/tests/pre_test/attempt",
+        // A passing attempt (another trainee) approves it.
+        $otherUser = User::factory()->trainee()->create();
+        $other = TraineeProfile::factory()->create(['user_id' => $otherUser->id]);
+        $otherHistory = TrainingHistory::factory()->create(['trainee_id' => $other->id, 'training_program_id' => $program->id]);
+        $this->actingAs($otherUser, 'sanctum')->postJson(
+            "/api/v1/trainee/me/training-history/{$otherHistory->id}/tests/pre_test/attempt",
             ['answers' => [
                 $questions['Best soil pH for rice?']->id => '5.5-6.5',
                 $questions['Fill in: ___ increases yield.']->id => 'Fertilizer',
                 $questions['Name the first chain level.']->id => 'production',
             ]]
         )->assertOk();
+        $this->assertSame('approved', DocumentSubmission::where('trainee_id', $other->id)->first()->review_status);
+    }
 
-        $this->assertSame('approved', $submission->fresh()->review_status);
-        $this->assertDatabaseCount('trainee_test_attempts', 2);
+    public function test_a_test_can_only_be_taken_once_and_then_reviewed(): void
+    {
+        $officer = User::factory()->projectOfficer()->create();
+        $program = TrainingProgram::factory()->create();
+        $this->actingAs($officer, 'sanctum')->putJson("/api/v1/training-programs/{$program->id}/tests/pre_test", $this->questionPayload());
+        $this->actingAs($officer, 'sanctum')->postJson("/api/v1/training-programs/{$program->id}/tests/pre_test/publish");
+        $questions = $program->tests()->where('type', 'pre_test')->first()->questions->keyBy('question_text');
+
+        $traineeUser = User::factory()->trainee()->create();
+        $trainee = TraineeProfile::factory()->create(['user_id' => $traineeUser->id]);
+        $history = TrainingHistory::factory()->create(['trainee_id' => $trainee->id, 'training_program_id' => $program->id]);
+        $url = "/api/v1/trainee/me/training-history/{$history->id}/tests/pre_test";
+
+        // Before taking it: no review, no answer key.
+        $this->actingAs($traineeUser, 'sanctum')->getJson($url)->assertOk()->assertJsonPath('review', null);
+
+        $answers = [
+            $questions['Best soil pH for rice?']->id => '9-10',            // wrong
+            $questions['Fill in: ___ increases yield.']->id => 'Fertilizer', // right
+            $questions['Name the first chain level.']->id => 'production',   // right
+        ];
+        $this->actingAs($traineeUser, 'sanctum')->postJson("{$url}/attempt", ['answers' => $answers])->assertOk();
+
+        // No retake.
+        $this->actingAs($traineeUser, 'sanctum')->postJson("{$url}/attempt", ['answers' => $answers])->assertStatus(422);
+        $this->assertDatabaseCount('trainee_test_attempts', 1);
+
+        // Review is off by default: score only, no answer key.
+        $this->actingAs($traineeUser, 'sanctum')->getJson($url)->assertOk()
+            ->assertJsonPath('review_enabled', false)
+            ->assertJsonPath('review', null);
+
+        // The officer turns review on afterwards — without touching the questions, so the answers still line up.
+        $this->actingAs($officer, 'sanctum')->postJson("/api/v1/training-programs/{$program->id}/tests/pre_test/review", ['allow_review' => true])->assertOk();
+
+        // Review: each question with their answer, the correct one, and whether it was right.
+        $review = collect($this->actingAs($traineeUser, 'sanctum')->getJson($url)->assertOk()->json('review'))->keyBy('question_text');
+        $this->assertFalse($review['Best soil pH for rice?']['is_correct']);
+        $this->assertSame('9-10', $review['Best soil pH for rice?']['your_answer']);
+        $this->assertSame('5.5-6.5', $review['Best soil pH for rice?']['correct_answer']);
+        $this->assertTrue($review['Name the first chain level.']['is_correct']);
     }
 
     public function test_a_trainee_cannot_take_a_test_for_someone_elses_training_history(): void

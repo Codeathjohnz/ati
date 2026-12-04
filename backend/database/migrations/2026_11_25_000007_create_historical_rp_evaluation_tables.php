@@ -26,7 +26,7 @@ return new class extends Migration
             $table->string('rp_code')->nullable();
             $table->string('training_code')->nullable();
             $table->string('resource_person_name')->nullable();
-            $table->string('training_title')->nullable();
+            $table->text('training_title')->nullable();
             $table->date('delivery_date')->nullable();
 
             $table->unsignedTinyInteger('clarity_objectives')->nullable();
@@ -57,15 +57,15 @@ return new class extends Migration
             $table->string('rp_code')->nullable();
             $table->string('training_code')->nullable();
             $table->string('resource_person_name')->nullable();
-            $table->string('training_title')->nullable();
+            $table->text('training_title')->nullable();
             $table->date('delivery_date')->nullable();
 
-            $table->string('topic')->nullable();
+            $table->text('topic')->nullable();
             $table->unsignedTinyInteger('relevance')->nullable();
             $table->unsignedTinyInteger('time_allocation')->nullable();
-            $table->string('suggested_time_allocation')->nullable();
+            $table->text('suggested_time_allocation')->nullable();
             $table->unsignedTinyInteger('methodology')->nullable();
-            $table->string('suggested_methodology')->nullable();
+            $table->text('suggested_methodology')->nullable();
 
             $table->string('source_file')->nullable();
             $table->timestamps();

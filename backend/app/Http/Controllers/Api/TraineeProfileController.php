@@ -10,6 +10,7 @@ use App\Http\Resources\TrainingConfirmationResource;
 use App\Http\Resources\TrainingHistoryResource;
 use App\Models\ActivityLog;
 use App\Models\TraineeProfile;
+use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Services\CompetencyGapAnalysisService;
 use App\Services\DocumentComplianceService;
@@ -77,6 +78,21 @@ class TraineeProfileController extends Controller
                 $q->whereYear('date_attended', $year);
             });
         }
+
+        // Status filter — what an officer typically needs to follow up on.
+        match ($request->string('status')->toString()) {
+            'with_certificate' => $query->whereHas('certificates'),
+            'docs_pending_review' => $query->whereHas('documentSubmissions', fn ($q) => $q->where('submitted', true)->where('review_status', 'pending')),
+            'docs_needs_revision' => $query->whereHas('documentSubmissions', fn ($q) => $q->where('review_status', 'needs_revision')),
+            'docs_missing' => $query->whereHas('documentSubmissions', fn ($q) => $q->where('submitted', false)),
+            'docs_complete' => $query->whereHas('documentSubmissions')
+                ->whereDoesntHave('documentSubmissions', fn ($q) => $q->where('submitted', false)->orWhere('review_status', '!=', 'approved')),
+            'joined_upcoming' => $query->whereHas('registrations.trainingProgram', fn ($q) => $q->whereIn('status', TrainingProgram::JOINABLE_STATUSES)),
+            'no_trainings' => $query->whereDoesntHave('trainingHistory'),
+            'no_account' => $query->whereNull('user_id'),
+            'account_inactive' => $query->whereHas('user', fn ($q) => $q->where('is_active', false)),
+            default => null,
+        };
 
         $query->orderBy('last_name')->orderBy('first_name');
 

@@ -30,15 +30,15 @@ export interface TraineeProfile {
   last_name: string
   suffix: string | null
   full_name: string
-  sex: Sex
+  sex: Sex | null
   birthdate: string | null
   age: number | null
   contact_number: string | null
   email: string | null
   address_line: string | null
   barangay: string | null
-  city_municipality: string
-  province: string
+  city_municipality: string | null
+  province: string | null
   region: string | null
   lgu_income_class: IncomeClass | null
   educational_level: EducationalLevel | null
@@ -47,6 +47,8 @@ export interface TraineeProfile {
   year_last_attended?: string | null
   training_count?: number
   has_login: boolean
+  /** "rp_evaluation_dataset" when created from the imported RP evaluation forms. */
+  source?: string | null
   created_at?: string
   updated_at?: string
 }
@@ -54,6 +56,8 @@ export interface TraineeProfile {
 export interface TrainingTopic {
   name: string
   duration?: string | null
+  /** The Resource Person who delivers this topic (one of the training's resource_persons). */
+  resource_person?: string | null
 }
 
 export interface TrainingProgram {
@@ -61,9 +65,16 @@ export interface TrainingProgram {
   name: string
   description: string | null
   resource_person_name: string | null
+  /** Every Resource Person of the training, in order. */
+  resource_persons?: string[]
   topics: TrainingTopic[] | null
+  /** Evaluation forms participants must fill — the officer's checklist. */
+  required_evaluations?: EvaluationCode[]
   chain_levels: ChainLevel[]
   venue: string | null
+  training_course_id?: number | null
+  training_course?: { id: number; name: string; chain_level: ChainLevel; is_required: boolean; commodity: string | null } | null
+  poster_url?: string | null
   start_date: string
   end_date: string | null
   status: TrainingStatus
@@ -114,6 +125,7 @@ export interface DocumentStatusEntry {
   remarks: string | null
   has_attachment: boolean
   attachment_name: string | null
+  test_taken?: boolean
 }
 
 export interface TrainingComplianceEntry {
@@ -123,26 +135,58 @@ export interface TrainingComplianceEntry {
   chain_levels?: ChainLevel[] | null
   date_attended?: string
   documents: DocumentStatusEntry[]
-  overall_status: 'Passed' | 'Incomplete'
+  overall_status: 'Passed' | 'Incomplete' | 'Not Tracked'
 }
 
 export interface DocumentComplianceSummary {
   per_training: TrainingComplianceEntry[]
-  overall_status: 'Passed' | 'Incomplete' | 'No Records'
+  overall_status: 'Passed' | 'Incomplete' | 'No Records' | 'Not Tracked'
 }
+
+export type GapStatus = 'Complete' | 'Incomplete (Gap)' | 'Partially Complete (Gap)' | 'Not Required'
+export type CompetencyLevel = 'Foundational' | 'Developmental' | 'Advanced'
 
 export interface ChainLevelGap {
   chain_level: ChainLevel
   required: boolean
   completed: boolean
-  status: 'Complete' | 'Incomplete (Gap)'
+  status: GapStatus
+  required_courses?: number
+  completed_courses?: number
+}
+
+export interface CompetencyCourseStatus {
+  id: number
+  name: string
+  chain_level: ChainLevel
+  is_required: boolean
+  attended: boolean
+  next_program: { id: number; name: string; start_date: string | null } | null
+}
+
+export interface CommodityCompetency {
+  id: number
+  name: string
+  chain_levels: ChainLevelGap[]
+  required_count: number
+  completed_count: number
+  percent: number | null
+  competency_level: CompetencyLevel | null
+  courses: CompetencyCourseStatus[]
+  missing_courses: CompetencyCourseStatus[]
+  gaps: ChainLevel[]
 }
 
 export interface CompetencyGapSummary {
+  /** 'standard' = per-commodity competency standards; 'default' = all five chain levels (Table 5 default). */
+  basis?: 'standard' | 'default'
   chain_levels: ChainLevelGap[]
   gap_count: number
   gaps: ChainLevel[]
   has_gaps: boolean
+  commodities?: CommodityCompetency[]
+  missing_course_count?: number
+  overall_percent?: number | null
 }
 
 export type ConfirmationStatus = 'pending' | 'confirmed' | 'declined'
@@ -176,6 +220,82 @@ export interface ActivityHistory {
   competency_gaps: CompetencyGapSummary
   confirmations: TrainingConfirmation[]
   activity_log: ActivityLogEntry[]
+  /** Evaluation forms each attended training asks for, keyed by training history id. */
+  evaluation_forms?: Record<number, EvaluationFormStatus[]>
+}
+
+// --- Evaluation forms (the officer's checklist per training) ---
+
+export type EvaluationCode = 'learnings_insights' | 'participant_feedback' | 'rp_evaluation' | 'overall_evaluation'
+
+export type EvaluationField =
+  | { key: string; type: 'text'; label: string; required: boolean }
+  | { key: string; type: 'choice'; label: string; required: boolean; options: string[] }
+  | {
+      key: string
+      type: 'likert'
+      label: string
+      required: boolean
+      scale: Record<string, string>
+      items: Record<string, string>
+      optional_items?: string[]
+      note?: string
+    }
+
+export interface EvaluationFormDef {
+  code: EvaluationCode
+  title: string
+  form_number: string | null
+  short: string
+  description: string
+  fields: EvaluationField[]
+}
+
+export interface EvaluationFormStatus {
+  code: EvaluationCode
+  title: string
+  short: string
+  submitted: boolean
+  submitted_at: string | null
+  /** RP evaluation only: one per Resource Person. */
+  progress?: { done: number; total: number }
+}
+
+/** A Resource Person of a training the trainee attended, as the RP evaluation screen sees it. */
+export interface RpToEvaluate {
+  name: string | null
+  submitted: boolean
+  submitted_at: string | null
+  topics: TrainingTopic[]
+}
+
+export type EvaluationAnswers = Record<string, string | null | Record<string, number | null>>
+
+export interface EvaluationSummary {
+  required: EvaluationCode[]
+  participants: Array<{
+    training_history_id: number
+    trainee_id: number
+    name: string | null
+    imported: boolean
+    forms: Partial<Record<EvaluationCode, boolean>>
+  }>
+  forms: Array<{
+    code: EvaluationCode
+    title: string
+    submitted: number
+    total: number
+    ratings: Array<{ label: string; average: number | null }>
+    texts: Array<{ label: string; answers: string[] }>
+    choices: Array<{ label: string; counts: Array<{ option: string; count: number }> }>
+    /** RP evaluation only: each Resource Person's own results. */
+    by_resource_person?: Array<{
+      name: string
+      submitted: number
+      ratings: Array<{ label: string; average: number | null }>
+      texts: Array<{ label: string; answers: string[] }>
+    }>
+  }>
 }
 
 export interface MetaData {
@@ -253,6 +373,7 @@ export interface TrainingProgramTest {
   instructions: string | null
   passing_score: number
   is_published: boolean
+  allow_review?: boolean
   questions: TestQuestion[]
 }
 
@@ -296,6 +417,8 @@ export interface RpEvaluation {
   id: number
   trainee_id: number
   training_history_id: number
+  /** Which RP this evaluation is for (null: an older whole-training evaluation). */
+  resource_person?: string | null
   topic_ratings: TopicRating[]
   clarity_objectives: number
   topic_organization: number

@@ -8,6 +8,7 @@ use App\Models\TraineeProfile;
 use App\Models\TrainingHistory;
 use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Services\CompetencyGapAnalysisService;
 
 class DashboardController extends Controller
 {
@@ -62,13 +63,21 @@ class DashboardController extends Controller
         // the same rule as CompetencyGapAnalysisService (a trainee "completes" a
         // level the moment they have one training_history row tagged with it),
         // aggregated institution-wide instead of per trainee.
-        $competencyGapCoverage = collect(TrainingProgram::CHAIN_LEVELS)->map(function (string $level) use ($traineeLevelSets, $totalTrainees) {
-            $completed = collect($traineeLevelSets)->filter(fn ($levels) => isset($levels[$level]))->count();
+        // Per trainee, through CompetencyGapAnalysisService itself, so the
+        // dashboard follows the same competency standards as every other
+        // view: a level only counts for a trainee whose commodities require it.
+        $gapService = app(CompetencyGapAnalysisService::class);
+        $summaries = TraineeProfile::with('trainingHistory.trainingProgram')->get()
+            ->mapWithKeys(fn (TraineeProfile $t) => [$t->id => $gapService->summarize($t)]);
+
+        $competencyGapCoverage = collect(TrainingProgram::CHAIN_LEVELS)->map(function (string $level) use ($summaries) {
+            $rows = $summaries->map(fn ($s) => collect($s['chain_levels'])->firstWhere('chain_level', $level));
 
             return [
                 'chain_level' => $level,
-                'completed' => $completed,
-                'gap' => max($totalTrainees - $completed, 0),
+                'completed' => $rows->filter(fn ($r) => $r['required'] && $r['completed'])->count(),
+                'gap' => $rows->filter(fn ($r) => $r['required'] && ! $r['completed'])->count(),
+                'not_required' => $rows->filter(fn ($r) => ! $r['required'])->count(),
             ];
         })->values();
 
@@ -101,14 +110,14 @@ class DashboardController extends Controller
         // (built above) rather than a raw correlated subquery, since
         // "distinct levels per trainee" is no longer a single-column count
         // once a row can carry several levels at once.
-        $chainLevelCount = count(TrainingProgram::CHAIN_LEVELS);
         $provinceCompletionRanking = TraineeProfile::query()
             ->select('id', 'province')
             ->get()
             ->groupBy('province')
-            ->map(function ($trainees, $province) use ($traineeLevelSets, $chainLevelCount) {
+            ->map(function ($trainees, $province) use ($summaries) {
                 $total = $trainees->count();
-                $completed = $trainees->filter(fn ($t) => count($traineeLevelSets[$t->id] ?? []) === $chainLevelCount)->count();
+                // "No gaps" = every required chain level complete (CompetencyGapAnalysisService::summarize()).
+                $completed = $trainees->filter(fn ($t) => isset($summaries[$t->id]) && ! $summaries[$t->id]['has_gaps'])->count();
 
                 return [
                     'province' => $province,

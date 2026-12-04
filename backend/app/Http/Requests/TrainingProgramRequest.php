@@ -18,11 +18,21 @@ class TrainingProgramRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string'],
-            'resource_person_name' => ['nullable', 'string', 'max:200'],
+            'resource_person_name' => ['nullable', 'string', 'max:255'],
+            // Several Resource Persons per training, each delivering their own topics.
+            'resource_persons' => ['sometimes', 'nullable', 'array', 'max:20'],
+            'resource_persons.*' => ['required', 'string', 'max:120'],
             'topics' => ['nullable', 'array'],
-            'topics.*.name' => ['required_with:topics', 'string', 'max:200'],
+            'topics.*.name' => ['required_with:topics', 'string', 'max:255'],
             'topics.*.duration' => ['nullable', 'string', 'max:100'],
-            'chain_levels' => ['required', 'array', 'min:1'],
+            'topics.*.resource_person' => ['nullable', 'string', 'max:120'],
+            // Checklist of evaluation forms participants must fill — may be empty.
+            'required_evaluations' => ['sometimes', 'array'],
+            'required_evaluations.*' => [Rule::in(\App\Support\EvaluationForms::CODES)],
+            // The course this program is a batch of (its commodity's competency standard).
+            'training_course_id' => ['nullable', 'integer', 'exists:training_courses,id'],
+            // One chain level per training — taken from the course when one is chosen.
+            'chain_levels' => ['required_without:training_course_id', 'array', 'size:1'],
             'chain_levels.*' => [Rule::in(TrainingProgram::CHAIN_LEVELS)],
             'venue' => ['nullable', 'string', 'max:200'],
             'start_date' => ['required', 'date'],

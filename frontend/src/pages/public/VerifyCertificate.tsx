@@ -32,8 +32,15 @@ export default function VerifyCertificate() {
                 <Row label="Issued to" value={data.trainee_name} />
                 <Row label="Certificate No." value={data.certificate_number} />
                 <Row label="Issued" value={data.issued_at} />
-                <Row label="Training Program" value={data.training_program_name} />
-                <Row label="Recognition" value="Empowered & Bankable Farmer" />
+                <Row label="Training" value={data.training_program_name} />
+                {data.training_start_date && (
+                  <Row
+                    label="Held on"
+                    value={[data.training_start_date, data.training_end_date].filter((d, i, a) => d && a.indexOf(d) === i).join(' – ')}
+                  />
+                )}
+                {data.venue && <Row label="Venue" value={data.venue} />}
+                <Row label="Issued by" value={data.issued_by} />
               </div>
               {data.chain_levels && data.chain_levels.length > 0 && (
                 <div className="rounded-lg border border-slate-200 text-left text-sm">
@@ -59,7 +66,7 @@ export default function VerifyCertificate() {
           )}
         </div>
 
-        <p className="mt-8 text-xs text-slate-400">Agricultural Training Institute (ATI) &mdash; Caraga Region</p>
+        <p className="mt-8 text-xs text-slate-400">Agricultural Training Institute &mdash; Regional Training Center XIII, Los Angeles, Butuan City</p>
       </div>
     </div>
   )

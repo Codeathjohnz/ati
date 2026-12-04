@@ -2,138 +2,91 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Certificate of Completion - {{ $trainee->full_name }}</title>
+    <title>Certificate of Completion - {{ $recipientName }}</title>
     <style>
+        /* Official ATI-RTC XIII "Certificate of Completion" template, A4 landscape (297 × 210 mm). */
+        @font-face { font-family: 'Roboto'; font-weight: normal; src: url('{{ resource_path('fonts/Roboto-Regular.ttf') }}') format('truetype'); }
+        @font-face { font-family: 'Roboto'; font-weight: 500; src: url('{{ resource_path('fonts/Roboto-Medium.ttf') }}') format('truetype'); }
+        @font-face { font-family: 'Roboto'; font-weight: bold; src: url('{{ resource_path('fonts/Roboto-Bold.ttf') }}') format('truetype'); }
+        @font-face { font-family: 'Roboto'; font-weight: 900; src: url('{{ resource_path('fonts/Roboto-Black.ttf') }}') format('truetype'); }
+
         @page { margin: 0; }
-        body {
-            font-family: 'DejaVu Sans', sans-serif;
-            color: #1e2419;
-            margin: 0;
-            padding: 0;
-        }
-        .frame {
-            border: 3px solid #2f5233;
-            margin: 10px;
-            padding: 0;
-        }
-        .frame-inner {
-            border: 1px solid #a9781f;
-            margin: 4px;
-            padding: 16px 50px;
-            text-align: center;
-        }
-        .badge {
-            width: 46px;
-            height: 46px;
-            margin: 0 auto 4px auto;
-        }
-        .org-name { font-size: 12px; letter-spacing: 2px; color: #2f5233; font-weight: bold; text-transform: uppercase; }
-        .org-sub { font-size: 9px; color: #666; margin-top: 1px; }
-        .title {
-            font-size: 23px;
-            font-weight: bold;
-            color: #2f5233;
-            margin-top: 10px;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-        .subtitle { font-size: 10.5px; color: #666; margin-top: 2px; }
-        .presented-to { font-size: 10px; color: #666; margin-top: 12px; text-transform: uppercase; letter-spacing: 1px; }
-        .trainee-name {
-            font-size: 21px;
-            font-weight: bold;
-            color: #1e2419;
-            margin-top: 4px;
-            padding-bottom: 4px;
-            border-bottom: 1px solid #c7c0a8;
-            display: inline-block;
-            min-width: 420px;
-        }
-        .body-text { font-size: 10px; color: #333; line-height: 1.4; margin: 10px auto 0 auto; max-width: 580px; }
+        html, body { margin: 0; padding: 0; }
+        body { font-family: 'Roboto', 'DejaVu Sans', sans-serif; color: #222; width: 297mm; height: 210mm; position: relative; }
 
-        .program-box {
-            margin: 10px auto 0 auto;
-            max-width: 560px;
-            border: 1px solid #e1e0d9;
-            border-radius: 6px;
-            padding: 8px 18px;
-            background: #f7f6f1;
-        }
-        .program-title { font-size: 11.5px; font-weight: bold; color: #2f5233; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px; }
-        .program-list { font-size: 9.5px; color: #333; text-align: left; margin: 0; padding-left: 18px; line-height: 1.35; }
+        .abs { position: absolute; }
 
-        table.levels { width: 100%; max-width: 560px; margin: 10px auto 0 auto; border-collapse: collapse; }
-        table.levels th, table.levels td { border: 1px solid #e1e0d9; padding: 2.5px 10px; font-size: 9px; }
-        table.levels th { background: #2f5233; color: #fff; text-transform: uppercase; letter-spacing: 0.5px; }
+        .logos { left: 13mm; top: 5.5mm; width: 88mm; }
+        .agency { left: 108mm; top: 14mm; font-size: 12.5pt; line-height: 1.12; color: #2b2b2b; }
+        .agency b { font-weight: bold; color: #1f1f1f; }
 
-        .footer-row { margin-top: 14px; width: 100%; }
-        .footer-cell { display: inline-block; vertical-align: top; width: 32%; font-size: 9px; color: #555; }
-        .sign-line { border-top: 1px solid #333; margin-top: 18px; padding-top: 3px; width: 150px; margin-left: auto; margin-right: auto; }
-        .qr-img { width: 58px; height: 58px; }
-        .cert-number { font-size: 9px; color: #666; margin-top: 3px; }
+        .awards { left: 16mm; top: 51mm; font-size: 13pt; font-weight: 500; }
+        .headline { left: 15mm; top: 56.5mm; font-size: 34pt; font-weight: 900; color: #3d8b40; letter-spacing: 0.2pt; white-space: nowrap; }
+        .to { left: 16mm; top: 72.5mm; font-size: 13pt; font-weight: 500; }
+
+        .name { left: 16mm; top: 84mm; width: 215mm; font-size: {{ $nameFontSize }}pt; font-weight: bold; color: #262626; line-height: 1.1; }
+
+        /* Body, date and signatory flow as one block so a long training title pushes them down instead of overlapping. */
+        .content { left: 16mm; top: {{ $bodyTop }}mm; width: 210mm; }
+        .body-text { font-size: {{ $bodyFontSize }}pt; line-height: 1.16; color: #333; margin: 0; }
+        .body-text b { font-weight: 500; color: #262626; }
+        .given { font-size: 15pt; color: #333; margin: {{ $compact ? '2.5mm' : '4.5mm' }} 0 0 0; }
+        .given sup { font-size: 9pt; }
+        .sign-block { position: relative; margin-top: {{ $signatureDataUri ? '1mm' : ($compact ? '4mm' : '7mm') }}; }
+        .signature { height: 15mm; margin: 0 0 -6mm 12mm; display: block; }
+        .signatory { font-size: 15pt; font-weight: bold; color: #1f1f1f; }
+        .signatory-title { font-size: 10.5pt; color: #444; margin-top: 0.5mm; }
+
+        .catalyst { left: 16mm; top: 167mm; width: 33mm; }
+
+        .verify { right: 18mm; top: 118mm; width: 46mm; text-align: center; }
+        .verify img { width: 40mm; height: 40mm; }
+        .verify .label { font-size: 8.5pt; font-weight: bold; color: #3d8b40; letter-spacing: 0.6pt; text-transform: uppercase; margin-top: 0.5mm; }
+        .verify .number { font-size: 8pt; color: #444; margin-top: 0.6mm; }
+        .verify .url { font-size: 6.5pt; color: #777; margin-top: 0.4mm; }
+
+        .band { left: 2.5mm; top: 184.5mm; width: 276mm; }
     </style>
 </head>
 <body>
-    <div class="frame">
-        <div class="frame-inner">
-            <img class="badge" src="{{ public_path('images/logo.png') }}">
-            <div class="org-name">Agricultural Training Institute &mdash; Caraga Region</div>
-            <div class="org-sub">Digital Trainee Tracker</div>
+    <img class="abs logos" src="{{ public_path('images/certificate/logos.png') }}" alt="">
+    <div class="abs agency">
+        Republic of the Philippines<br>
+        Department of Agriculture<br>
+        <b>AGRICULTURAL TRAINING INSTITUTE</b><br>
+        <b>REGIONAL TRAINING CENTER XIII</b><br>
+        Los Angeles, Butuan City
+    </div>
 
-            <div class="title">Certificate of Completion</div>
-            <div class="subtitle">{{ $trainingProgram->name }}</div>
+    <div class="abs awards">Awards this</div>
+    <div class="abs headline">CERTIFICATE OF COMPLETION</div>
+    <div class="abs to">to</div>
 
-            <div class="presented-to">This certificate is proudly presented to</div>
-            <div class="trainee-name">{{ $trainee->full_name }}</div>
+    <div class="abs name">{{ $recipientName }}</div>
 
-            <p class="body-text">
-                for successfully completing registration, attendance, the pre-test, the post-test, and the
-                Resource Person evaluation for this training &mdash; covering {{ implode(', ', $trainingProgram->chain_levels ?? []) }}
-                &mdash; and is hereby recognized as an
-            </p>
-
-            <div class="program-box">
-                <div class="program-title">Empowered &amp; Bankable Farmer</div>
-                <ul class="program-list">
-                    <li>Increase Production</li>
-                    <li>Increase Adoption of Technologies</li>
-                    <li>Reduce Post-Harvest Losses</li>
-                    <li>Diversification Opportunities</li>
-                    <li>Access to Market</li>
-                </ul>
-            </div>
-
-            <table class="levels">
-                <thead>
-                    <tr><th>Chain Level Covered</th><th>Date Attended</th></tr>
-                </thead>
-                <tbody>
-                    @foreach ($certificate->chain_levels ?? [] as $level)
-                        <tr>
-                            <td>{{ $level['chain_level'] }}</td>
-                            <td>{{ $level['date_attended'] ?? '—' }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-
-            <div class="footer-row">
-                <div class="footer-cell" style="text-align: left;">
-                    <div class="sign-line" style="margin-left: 0;">Project Officer</div>
-                </div>
-                <div class="footer-cell">
-                    <img class="qr-img" src="{{ $qrDataUri }}">
-                    <div class="cert-number">Scan to verify</div>
-                </div>
-                <div class="footer-cell" style="text-align: right;">
-                    <div class="sign-line" style="margin-right: 0;">Regional Director</div>
-                </div>
-            </div>
-
-            <div class="cert-number">
-                Certificate No. {{ $certificate->certificate_number }} &middot; Issued {{ $certificate->issued_at->format('F j, Y') }}
-            </div>
+    <div class="abs content">
+        <p class="body-text">
+            for satisfactorily completing the <b>{{ $trainingProgram->name }}</b>{{ $scheduleText }} at {{ $venueText }}.
+        </p>
+        <p class="given">Given this {{ $givenDay }}<sup>{{ $givenSuffix }}</sup> day of {{ $givenMonthYear }}.</p>
+        <div class="sign-block">
+            @if ($signatureDataUri)
+                <img class="signature" src="{{ $signatureDataUri }}" alt="">
+            @endif
+            <div class="signatory">{{ $signatoryName }}</div>
+            <div class="signatory-title">{{ $signatoryTitle }}</div>
         </div>
     </div>
+
+    <img class="abs catalyst" src="{{ public_path('images/certificate/catalyst.png') }}" alt="">
+
+    <div class="abs verify">
+        <img src="{{ $qrDataUri }}" alt="">
+        <div class="label">Scan to verify</div>
+        <div class="number">No. {{ $certificate->certificate_number }}</div>
+        <div class="url">{{ $verifyHost }}/verify</div>
+    </div>
+
+    <img class="abs band" src="{{ public_path('images/certificate/band.png') }}" alt="">
 </body>
 </html>

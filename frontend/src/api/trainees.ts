@@ -12,6 +12,7 @@ export interface TraineeFilters {
   age_min?: number | string
   age_max?: number | string
   year_last_attended?: number | string
+  status?: string
   page?: number
   per_page?: number
 }

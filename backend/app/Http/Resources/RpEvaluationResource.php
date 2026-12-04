@@ -13,6 +13,8 @@ class RpEvaluationResource extends JsonResource
             'id' => $this->id,
             'trainee_id' => $this->trainee_id,
             'training_history_id' => $this->training_history_id,
+            // Which RP this evaluation is for (null: an older whole-training evaluation).
+            'resource_person' => $this->resource_person,
             'topic_ratings' => $this->topic_ratings,
             'clarity_objectives' => $this->clarity_objectives,
             'topic_organization' => $this->topic_organization,

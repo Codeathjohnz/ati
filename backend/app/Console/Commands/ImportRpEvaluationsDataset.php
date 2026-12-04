@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\RpRankingService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -64,6 +65,8 @@ class ImportRpEvaluationsDataset extends Command
                 ['historical_rp_topic_evaluations', $topicTotal],
             ]
         );
+
+        RpRankingService::forget();
 
         return self::SUCCESS;
     }

@@ -272,6 +272,11 @@ export default function Login() {
           </div>
 
           <p className="mt-6 text-center text-xs text-slate-400">
+            <Link to="/competency-framework" className="font-medium text-brand-700 hover:underline">
+              How does the Competency Gap Analysis work?
+            </Link>
+          </p>
+          <p className="mt-2 text-center text-xs text-slate-400">
             Need an account? Contact your Project Officer or System Administrator.
           </p>
           <p className="mt-2 text-center text-xs text-slate-400">

@@ -75,7 +75,7 @@ class TraineeSelfController extends Controller
         DocumentComplianceService $documents,
         CompetencyGapAnalysisService $gaps
     ) {
-        $trainee = $this->resolveTrainee($request)->load(['trainingHistory.trainingProgram', 'confirmations.trainingProgram']);
+        $trainee = $this->resolveTrainee($request)->load(['trainingHistory.trainingProgram', 'trainingHistory.rpEvaluations', 'trainingHistory.evaluations', 'confirmations.trainingProgram']);
 
         $logs = ActivityLog::query()
             ->where('subject_type', 'TraineeProfile')
@@ -87,6 +87,8 @@ class TraineeSelfController extends Controller
         return response()->json([
             'trainee' => new TraineeProfileResource($trainee),
             'training_history' => TrainingHistoryResource::collection($trainee->trainingHistory),
+            // Evaluation forms each training asks for, and which are done: {history_id: [...]}.
+            'evaluation_forms' => $trainee->trainingHistory->mapWithKeys(fn ($h) => [$h->id => $h->evaluationStatus()]),
             'document_compliance' => $documents->evaluateForTrainee($trainee),
             'competency_gaps' => $gaps->summarize($trainee),
             'confirmations' => TrainingConfirmationResource::collection($trainee->confirmations),

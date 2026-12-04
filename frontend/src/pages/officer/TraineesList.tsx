@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import { traineesApi, type TraineeFilters } from '../../api/trainees'
 import { metaApi } from '../../api/meta'
 import { extractErrorMessage } from '../../api/client'
-import { Badge, Button, Card, ErrorBlock, Field, Input, LoadingBlock, Pagination, Select } from '../../components/ui'
+import { Badge, Button, Card, ErrorBlock, Field, ImportedBadge, Input, LoadingBlock, Modal, Pagination, Select, placeOf, sexAge } from '../../components/ui'
+import RegistrationQrPicker from '../../components/RegistrationQrPicker'
 
 const emptyFilters: TraineeFilters = {}
 
@@ -12,6 +13,7 @@ export default function TraineesList() {
   const [filters, setFilters] = useState<TraineeFilters>(emptyFilters)
   const [page, setPage] = useState(1)
   const [showFilters, setShowFilters] = useState(false)
+  const [showQr, setShowQr] = useState(false)
 
   const { data: meta } = useQuery({ queryKey: ['meta'], queryFn: metaApi.get })
 
@@ -43,19 +45,42 @@ export default function TraineesList() {
           <Button variant="secondary" onClick={() => setShowFilters((s) => !s)}>
             Filters {activeFilterCount > 0 && <Badge tone="green">{activeFilterCount}</Badge>}
           </Button>
+          <Button variant="secondary" onClick={() => setShowQr(true)}>Share Registration QR</Button>
           <Link to="/officer/trainees/new">
             <Button>+ Register Trainee</Button>
           </Link>
         </div>
       </div>
 
+      <Modal open={showQr} onClose={() => setShowQr(false)} title="Share Registration QR">
+        {showQr && <RegistrationQrPicker />}
+      </Modal>
+
       <Card>
-        <div className="border-b border-slate-100 p-4">
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-100 p-4 md:grid-cols-[1fr_18rem]">
           <Input
             placeholder="Search by name, email, or contact number…"
             value={filters.q ?? ''}
             onChange={(e) => updateFilter('q', e.target.value)}
           />
+          <Select value={filters.status ?? ''} onChange={(e) => updateFilter('status', e.target.value)} aria-label="Trainee status">
+            <option value="">All statuses</option>
+            <optgroup label="Trainings">
+              <option value="with_certificate">Has a certificate</option>
+              <option value="joined_upcoming">Joined an upcoming training</option>
+              <option value="no_trainings">No trainings attended yet</option>
+            </optgroup>
+            <optgroup label="Documents">
+              <option value="docs_complete">All documents approved</option>
+              <option value="docs_pending_review">Documents waiting for review</option>
+              <option value="docs_needs_revision">Documents need revision</option>
+              <option value="docs_missing">Documents not yet submitted</option>
+            </optgroup>
+            <optgroup label="Account">
+              <option value="no_account">No login account</option>
+              <option value="account_inactive">Account deactivated</option>
+            </optgroup>
+          </Select>
         </div>
 
         {showFilters && (
@@ -132,9 +157,9 @@ export default function TraineesList() {
                 <tbody className="divide-y divide-slate-100">
                   {data.data.map((t) => (
                     <tr key={t.id}>
-                      <td className="px-5 py-3 font-medium text-slate-800">{t.full_name}</td>
-                      <td className="px-5 py-3 text-slate-600">{t.sex}{t.age ? `, ${t.age}` : ''}</td>
-                      <td className="px-5 py-3 text-slate-600">{t.city_municipality}, {t.province}</td>
+                      <td className="px-5 py-3 font-medium text-slate-800">{t.full_name}<ImportedBadge source={t.source} /></td>
+                      <td className="px-5 py-3 text-slate-600">{sexAge(t)}</td>
+                      <td className="px-5 py-3 text-slate-600">{placeOf(t)}</td>
                       <td className="px-5 py-3 text-slate-600">{t.organization_affiliation ?? '—'}</td>
                       <td className="px-5 py-3 text-slate-600">{t.training_count ?? 0}</td>
                       <td className="px-5 py-3 text-right">
