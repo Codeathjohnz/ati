@@ -111,9 +111,10 @@ class RpRankingService
 
         // Portal evaluations: each one names the RP it rates. An older whole-training
         // evaluation (no RP named) is attributed only when its program has exactly one RP.
-        RpEvaluation::with('trainingHistory.trainingProgram')->orderBy('id')->each(function (RpEvaluation $e) use (&$groups, $keyFor) {
+        RpEvaluation::with('trainingHistory.trainingProgram', 'trainee')->orderBy('id')->each(function (RpEvaluation $e) use (&$groups, $keyFor) {
             $program = $e->trainingHistory?->trainingProgram;
-            if (! $program) {
+            // Demonstration accounts' ratings never count toward a real RP's ranking.
+            if (! $program || $e->trainee?->source === 'demo') {
                 return;
             }
             $rpNames = $program->resourcePersons();
