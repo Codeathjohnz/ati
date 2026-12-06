@@ -19,12 +19,39 @@ const roleLabels: Record<string, string> = {
   trainee: 'Trainee',
 }
 
+/**
+ * Each role gets its own accent so it's obvious at a glance whose screen this
+ * is: Trainee = green (the ATI brand), Project Officer = blue, Admin = purple.
+ * Full class names are spelled out so Tailwind keeps them.
+ */
+const roleThemes: Record<string, { stripe: string; active: string; pill: string; avatar: string }> = {
+  trainee: {
+    stripe: 'bg-emerald-600',
+    active: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200',
+    pill: 'bg-emerald-100 text-emerald-800',
+    avatar: 'bg-emerald-600 text-white',
+  },
+  project_officer: {
+    stripe: 'bg-blue-600',
+    active: 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200',
+    pill: 'bg-blue-100 text-blue-800',
+    avatar: 'bg-blue-600 text-white',
+  },
+  admin: {
+    stripe: 'bg-violet-600',
+    active: 'bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200',
+    pill: 'bg-violet-100 text-violet-800',
+    avatar: 'bg-violet-600 text-white',
+  },
+}
+
 export function AppShell({ navItems, children, badge }: { navItems: NavItem[]; children: ReactNode; badge: string }) {
   const { user, logout } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const location = useLocation()
+  const theme = roleThemes[user?.role ?? ''] ?? roleThemes.trainee
 
   const handleConfirmLogout = async () => {
     setLoggingOut(true)
@@ -45,11 +72,12 @@ export function AppShell({ navItems, children, badge }: { navItems: NavItem[]; c
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
+        <div className={clsx('h-1', theme.stripe)} />
         <div className="flex h-16 items-center gap-2 border-b border-slate-100 px-5">
           <img src="/logo.png" alt="Digital Trainee Tracker logo" className="h-8 w-8 shrink-0 rounded-lg object-contain" />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold leading-tight text-slate-900">Digital Trainee Tracker</p>
-            <p className="text-[11px] leading-tight text-slate-500">{badge}</p>
+            <span className={clsx('mt-0.5 inline-block rounded-full px-2 py-px text-[10px] font-semibold uppercase tracking-wide', theme.pill)}>{badge}</span>
           </div>
         </div>
         <nav className="flex flex-col gap-1 p-3">
@@ -61,7 +89,7 @@ export function AppShell({ navItems, children, badge }: { navItems: NavItem[]; c
               className={({ isActive }) =>
                 clsx(
                   'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                  isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                  isActive ? theme.active : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
                 )
               }
             >
@@ -78,6 +106,7 @@ export function AppShell({ navItems, children, badge }: { navItems: NavItem[]; c
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
+        <div className={clsx('h-1', theme.stripe)} />
         <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6">
           <button className="rounded-md p-2 text-slate-500 hover:bg-slate-100 md:hidden" onClick={() => setMobileOpen(true)}>
             ☰
@@ -87,9 +116,9 @@ export function AppShell({ navItems, children, badge }: { navItems: NavItem[]; c
             {user?.role === 'trainee' && <NotificationBell upcomingPath="/trainee/upcoming-training" />}
             <div className="text-right">
               <p className="text-sm font-medium leading-tight text-slate-900">{user?.name}</p>
-              <p className="text-xs leading-tight text-slate-500">{user ? roleLabels[user.role] : ''}</p>
+              <span className={clsx('inline-block rounded-full px-2 py-px text-[11px] font-medium leading-tight', theme.pill)}>{user ? roleLabels[user.role] : ''}</span>
             </div>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-slate-600">
+            <div className={clsx('flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold', theme.avatar)}>
               {user?.name?.charAt(0).toUpperCase()}
             </div>
             <button
