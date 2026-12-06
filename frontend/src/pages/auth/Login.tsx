@@ -275,14 +275,7 @@ export default function Login() {
             <GoogleSignInButton onCredential={handleGoogleCredential} />
           </div>
 
-          <Link
-            to="/verify"
-            className="mt-6 flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:border-brand-300 hover:text-brand-700"
-          >
-            <BadgeIcon />
-            Verify a certificate
-          </Link>
-          <p className="mt-4 text-center text-xs text-slate-400">
+          <p className="mt-6 text-center text-xs text-slate-400">
             <Link to="/competency-framework" className="font-medium text-brand-700 hover:underline">
               How does the Competency Gap Analysis work?
             </Link>
