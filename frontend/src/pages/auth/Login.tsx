@@ -19,6 +19,9 @@ const FEATURES = [
   { label: 'Trainee Profiling', icon: <UsersIcon /> },
   { label: 'Document Tracking', icon: <DocIcon /> },
   { label: 'Competency Gaps', icon: <ChartIcon /> },
+  { label: 'Training Evaluations', icon: <ClipboardIcon /> },
+  { label: 'RP Rankings', icon: <StarIcon /> },
+  { label: 'Verified Certificates', icon: <BadgeIcon /> },
 ]
 
 const PARTICLES = [
@@ -140,8 +143,9 @@ export default function Login() {
             <span className="italic text-gold-300">Skilled Farmers.</span>
           </h1>
           <p className="anim-fade-up mt-5 max-w-md text-[15px] leading-relaxed text-white/75" style={{ animationDelay: '0.28s' }}>
-            One platform to profile trainees, track training documents, and close competency gaps across every
-            chain level in Caraga.
+            One platform to profile trainees, run each training from registration to evaluation, and issue
+            certificates carrying the training's TMIS code — while closing competency gaps across every chain level
+            in Caraga.
           </p>
 
           {/* cycling chain-level strip */}
@@ -271,7 +275,14 @@ export default function Login() {
             <GoogleSignInButton onCredential={handleGoogleCredential} />
           </div>
 
-          <p className="mt-6 text-center text-xs text-slate-400">
+          <Link
+            to="/verify"
+            className="mt-6 flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:border-brand-300 hover:text-brand-700"
+          >
+            <BadgeIcon />
+            Verify a certificate
+          </Link>
+          <p className="mt-4 text-center text-xs text-slate-400">
             <Link to="/competency-framework" className="font-medium text-brand-700 hover:underline">
               How does the Competency Gap Analysis work?
             </Link>
@@ -360,6 +371,34 @@ function ChartIcon() {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M3 3v18h18" />
       <path d="M18 17V9M13 17V5M8 17v-4" />
+    </svg>
+  )
+}
+
+function ClipboardIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="6" y="4" width="12" height="17" rx="2" />
+      <path d="M9 4V3h6v1" />
+      <path d="m9 13 2 2 4-4" />
+    </svg>
+  )
+}
+
+function StarIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z" />
+    </svg>
+  )
+}
+
+function BadgeIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="9" r="6" />
+      <path d="m9 9 2 2 4-4" />
+      <path d="M8.5 14 7 22l5-3 5 3-1.5-8" />
     </svg>
   )
 }

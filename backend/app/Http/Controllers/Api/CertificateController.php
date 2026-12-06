@@ -66,7 +66,8 @@ class CertificateController extends Controller
             'training_end_date' => $certificate->trainingProgram?->end_date?->toDateString(),
             'venue' => $certificate->trainingProgram?->venue ?: config('certificates.default_venue'),
             'issued_by' => 'Agricultural Training Institute – Regional Training Center XIII',
-            'issued_at' => $certificate->issued_at->toDateString(),
+            // The Date of Issuance printed on the certificate (the training's last day), so the two always agree.
+            'issued_at' => ($certificate->trainingProgram?->end_date ?? $certificate->trainingProgram?->start_date ?? $certificate->issued_at)->toDateString(),
             'tmis_code' => $certificate->trainingProgram?->tmis_code,
             'chain_levels' => $certificate->chain_levels,
         ]);

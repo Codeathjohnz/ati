@@ -1,10 +1,19 @@
-import { useParams } from 'react-router-dom'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { certificatesApi } from '../../api/certificates'
 import { LoadingBlock } from '../../components/ui'
 
 export default function VerifyCertificate() {
   const { certificateNumber } = useParams<{ certificateNumber: string }>()
+  const navigate = useNavigate()
+  const [typed, setTyped] = useState('')
+
+  function lookUp(e: FormEvent) {
+    e.preventDefault()
+    const number = typed.trim().toUpperCase()
+    if (number) navigate(`/verify/${encodeURIComponent(number)}`)
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ['verify', certificateNumber],
@@ -20,6 +29,28 @@ export default function VerifyCertificate() {
         </div>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700">Digital Trainee Tracker</p>
         <h1 className="mt-2 text-lg font-semibold text-slate-900">Certificate Verification</h1>
+
+        {!certificateNumber && (
+          <form onSubmit={lookUp} className="mt-6 space-y-3 text-left">
+            <p className="text-center text-sm text-slate-500">
+              Scan the QR code on the certificate, or type its certificate number below.
+            </p>
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder="e.g. ATI-CARAGA-2026-000023"
+              aria-label="Certificate number"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+            />
+            <button
+              type="submit"
+              disabled={!typed.trim()}
+              className="w-full rounded-lg bg-brand-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              Verify certificate
+            </button>
+          </form>
+        )}
 
         <div className="mt-6">
           {isLoading && <LoadingBlock label="Checking certificate…" />}
@@ -67,6 +98,11 @@ export default function VerifyCertificate() {
           )}
         </div>
 
+        {certificateNumber && (
+          <Link to="/verify" className="mt-6 inline-block text-xs font-medium text-brand-700 hover:underline">
+            Verify another certificate
+          </Link>
+        )}
         <p className="mt-8 text-xs text-slate-400">Agricultural Training Institute &mdash; Regional Training Center XIII, Los Angeles, Butuan City</p>
       </div>
     </div>

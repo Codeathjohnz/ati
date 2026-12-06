@@ -46,6 +46,7 @@ export default function AppRouter() {
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/verify" element={<VerifyCertificate />} />
         <Route path="/verify/:certificateNumber" element={<VerifyCertificate />} />
         <Route path="/attend" element={<AttendanceScan />} />
         <Route path="/join" element={<JoinTraining />} />
