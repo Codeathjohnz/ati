@@ -63,6 +63,8 @@ export interface TrainingTopic {
 export interface TrainingProgram {
   id: number
   name: string
+  /** Code from ATI's TMIS, printed on the certificates — none are released until it's set. */
+  tmis_code?: string | null
   description: string | null
   resource_person_name: string | null
   /** Every Resource Person of the training, in order. */

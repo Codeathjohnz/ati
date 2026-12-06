@@ -15,6 +15,7 @@ export interface TrainingProgramFilters {
 
 export interface TrainingProgramPayload {
   name: string
+  tmis_code?: string | null
   description?: string
   resource_person_name?: string
   resource_persons?: string[]

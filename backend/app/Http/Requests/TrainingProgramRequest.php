@@ -17,6 +17,8 @@ class TrainingProgramRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:200'],
+            // Code from ATI's TMIS (a separate system), printed on the certificates. Case is kept as issued.
+            'tmis_code' => ['nullable', 'string', 'max:60', 'regex:/^[A-Za-z0-9][A-Za-z0-9-]*$/'],
             'description' => ['nullable', 'string'],
             'resource_person_name' => ['nullable', 'string', 'max:255'],
             // Several Resource Persons per training, each delivering their own topics.

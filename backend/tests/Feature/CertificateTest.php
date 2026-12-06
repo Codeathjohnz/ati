@@ -204,7 +204,46 @@ class CertificateTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('valid', true)
             ->assertJsonPath('trainee_name', $trainee->full_name)
-            ->assertJsonPath('training_program_name', $program->name);
+            ->assertJsonPath('training_program_name', $program->name)
+            ->assertJsonPath('tmis_code', $program->tmis_code);
+    }
+
+    public function test_no_certificate_is_issued_until_the_officer_enters_the_tmis_code(): void
+    {
+        $officer = User::factory()->projectOfficer()->create();
+        [$trainee, $program] = $this->completeTrainee();
+        $program->update(['tmis_code' => null]);
+
+        $this->actingAs($officer, 'sanctum')
+            ->getJson("/api/v1/trainees/{$trainee->id}/training-programs/{$program->id}/certificate")
+            ->assertStatus(422)
+            ->assertJsonPath('message', fn ($m) => str_contains($m, 'TMIS code'));
+        $this->assertDatabaseCount('certificates', 0);
+
+        $program->update(['tmis_code' => 'ATI-13-CDMS-CO2ky']);
+        $this->actingAs($officer, 'sanctum')
+            ->getJson("/api/v1/trainees/{$trainee->id}/training-programs/{$program->id}/certificate")
+            ->assertOk();
+    }
+
+    public function test_the_officer_can_set_a_tmis_code_and_bad_codes_are_rejected(): void
+    {
+        $officer = User::factory()->projectOfficer()->create();
+        $program = TrainingProgram::factory()->create(['tmis_code' => null]);
+        $payload = [
+            'name' => $program->name,
+            'chain_levels' => $program->chain_levels,
+            'start_date' => $program->start_date->toDateString(),
+        ];
+
+        $this->actingAs($officer, 'sanctum')
+            ->putJson("/api/v1/training-programs/{$program->id}", $payload + ['tmis_code' => 'bad code!'])
+            ->assertStatus(422)->assertJsonValidationErrors('tmis_code');
+
+        $this->actingAs($officer, 'sanctum')
+            ->putJson("/api/v1/training-programs/{$program->id}", $payload + ['tmis_code' => 'ATI-13-CDMS-CO2ky'])
+            ->assertOk();
+        $this->assertSame('ATI-13-CDMS-CO2ky', $program->fresh()->tmis_code);
     }
 
     public function test_the_public_verify_endpoint_rejects_an_unknown_certificate_number(): void

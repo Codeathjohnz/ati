@@ -24,6 +24,7 @@ export interface VerificationResult {
   venue?: string | null
   issued_by?: string
   issued_at?: string
+  tmis_code?: string | null
   chain_levels?: CertificateChainLevel[]
 }
 

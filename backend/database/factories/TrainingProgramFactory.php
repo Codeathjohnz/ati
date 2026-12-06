@@ -16,6 +16,7 @@ class TrainingProgramFactory extends Factory
 
         return [
             'name' => fake()->words(4, true).' Training',
+            'tmis_code' => 'ATI-13-'.strtoupper(fake()->bothify('????-??###')),
             'description' => fake()->sentence(),
             'chain_levels' => [fake()->randomElement(TrainingProgram::CHAIN_LEVELS)],
             'venue' => 'ATI-Caraga Training Center',

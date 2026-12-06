@@ -45,6 +45,8 @@
         .verify .number { font-size: 8pt; color: #444; margin-top: 0.6mm; }
         .verify .url { font-size: 6.5pt; color: #777; margin-top: 0.4mm; }
 
+        /* TMIS code block, bottom-right as on ATI's own certificates. */
+        .tmis { right: 18mm; top: 173mm; width: 80mm; text-align: right; font-size: 7.5pt; color: #333; line-height: 1.35; }
         .band { left: 2.5mm; top: 184.5mm; width: 276mm; }
     </style>
 </head>
@@ -86,6 +88,10 @@
         <div class="number">No. {{ $certificate->certificate_number }}</div>
         <div class="url">{{ $verifyHost }}/verify</div>
     </div>
+
+    @if ($tmisCode)
+        <div class="abs tmis">TMIS Code: {{ $tmisCode }}<br>Date of Issuance: {{ $issuanceDate }}</div>
+    @endif
 
     <img class="abs band" src="{{ public_path('images/certificate/band.png') }}" alt="">
 </body>

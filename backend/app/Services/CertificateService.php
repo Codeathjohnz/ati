@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * pre-test and post-test (only the ones the officer actually published —
  * a program with no test configured has nothing to pass), and submitted
  * every evaluation form on the program's checklist (by default just the
- * Resource Person evaluation). A trainee can earn one certificate per
+ * Resource Person evaluation). The Project Officer must also have entered
+ * the training's TMIS code, which is printed on the certificate. A trainee can earn one certificate per
  * program (enforced by the table's unique (trainee_id, training_program_id));
  * re-checking an already-issued one is a no-op that returns the existing
  * certificate.
@@ -32,6 +33,11 @@ class CertificateService
             ->first();
         if ($existing) {
             return $existing;
+        }
+
+        // A certificate is only valid with the training's TMIS code on it.
+        if (! $program->tmis_code) {
+            return null;
         }
 
         if (! TrainingRegistration::where('trainee_id', $trainee->id)->where('training_program_id', $program->id)->exists()) {

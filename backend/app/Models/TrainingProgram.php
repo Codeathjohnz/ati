@@ -23,6 +23,7 @@ class TrainingProgram extends Model
 
     protected $fillable = [
         'name',
+        'tmis_code',
         'description',
         'resource_person_name',
         'resource_persons',

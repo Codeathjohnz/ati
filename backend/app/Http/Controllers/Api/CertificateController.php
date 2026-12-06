@@ -25,12 +25,16 @@ class CertificateController extends Controller
     /** Trainee: their own certificate for this program, issuing it now if they just became eligible. */
     public function mine(Request $request, TrainingProgram $trainingProgram, CertificateService $service)
     {
+        $this->requireTmisCode($trainingProgram);
+
         return $this->respondWith($service->ensureIssued($this->resolveOwnTrainee($request), $trainingProgram));
     }
 
     /** Officer/Admin: a specific trainee's certificate for this program. */
     public function forTrainee(TraineeProfile $trainee, TrainingProgram $trainingProgram, CertificateService $service)
     {
+        $this->requireTmisCode($trainingProgram);
+
         return $this->respondWith($service->ensureIssued($trainee, $trainingProgram));
     }
 
@@ -63,8 +67,23 @@ class CertificateController extends Controller
             'venue' => $certificate->trainingProgram?->venue ?: config('certificates.default_venue'),
             'issued_by' => 'Agricultural Training Institute – Regional Training Center XIII',
             'issued_at' => $certificate->issued_at->toDateString(),
+            'tmis_code' => $certificate->trainingProgram?->tmis_code,
             'chain_levels' => $certificate->chain_levels,
         ]);
+    }
+
+    /**
+     * A certificate is only valid with the training's TMIS code (from ATI's
+     * TMIS) printed on it, so nothing is issued or downloaded until the
+     * Project Officer has entered it.
+     */
+    private function requireTmisCode(TrainingProgram $program): void
+    {
+        abort_unless(
+            filled($program->tmis_code),
+            422,
+            "This training's TMIS code hasn't been entered by the Project Officer yet — your certificate will be available once it is."
+        );
     }
 
     private function respondWith(?Certificate $certificate)
@@ -140,11 +159,15 @@ class CertificateController extends Controller
             'bodyTop' => $bodyTop,
             'bodyFontSize' => $bodyFontSize,
             'compact' => $bodyChars > 220,
+            'tmisCode' => $program->tmis_code,
+            // Same date as the "Given this … day of …" line.
+            'issuanceDate' => $given->format('F j, Y'),
         ];
     }
 
     private function downloadFor(TraineeProfile $trainee, TrainingProgram $trainingProgram, CertificateService $service)
     {
+        $this->requireTmisCode($trainingProgram);
         $certificate = $service->ensureIssued($trainee, $trainingProgram);
         abort_unless($certificate, 404, 'Not every step of this training is complete yet.');
 

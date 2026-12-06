@@ -17,6 +17,7 @@ import { Badge, Button, Card, ErrorBlock, Field, Input, LoadingBlock, Modal, Pag
 
 const emptyForm: TrainingProgramPayload = {
   name: '',
+  tmis_code: '',
   description: '',
   resource_person_name: '',
   resource_persons: [''],
@@ -113,6 +114,7 @@ export default function TrainingPrograms() {
     setPosterRemoved(false)
     setForm({
       name: p.name,
+      tmis_code: p.tmis_code ?? '',
       description: p.description ?? '',
       resource_person_name: p.resource_person_name ?? '',
       resource_persons: p.resource_persons?.length ? p.resource_persons : [''],
@@ -234,6 +236,7 @@ export default function TrainingPrograms() {
                                   {(p.status === 'completed' || p.status === 'cancelled') && <Badge tone={statusTone[p.status]}>{p.status}</Badge>}
                                   {(p.registration_count ?? 0) > 0 && <Badge tone="green">{p.registration_count} joined</Badge>}
                                   {p.is_posted && <Badge tone="slate">Posted</Badge>}
+                                  {!p.tmis_code && p.status !== 'cancelled' && <Badge tone="amber">TMIS code needed</Badge>}
                                 </div>
                               </div>
                             </div>
@@ -284,6 +287,17 @@ export default function TrainingPrograms() {
           {error && <ErrorBlock message={error} />}
           <Field label="Program Name">
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+          </Field>
+          <Field label="TMIS Code">
+            <Input
+              value={form.tmis_code ?? ''}
+              onChange={(e) => setForm({ ...form, tmis_code: e.target.value.trim() })}
+              placeholder="e.g. ATI-13-CDMS-CO2ky"
+              maxLength={60}
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Paste the code from TMIS. It is printed on the certificates, and participants get their certificate only once it is set.
+            </p>
           </Field>
           <Field label="Poster (optional)">
             <PosterPicker

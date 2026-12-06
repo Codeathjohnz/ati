@@ -12,6 +12,7 @@ class TrainingProgramResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'tmis_code' => $this->tmis_code,
             'description' => $this->description,
             'resource_person_name' => $this->resource_person_name,
             'resource_persons' => $this->resourcePersons(),

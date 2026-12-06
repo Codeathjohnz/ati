@@ -31,6 +31,7 @@ export default function VerifyCertificate() {
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-left text-sm">
                 <Row label="Issued to" value={data.trainee_name} />
                 <Row label="Certificate No." value={data.certificate_number} />
+                {data.tmis_code && <Row label="TMIS Code" value={data.tmis_code} />}
                 <Row label="Issued" value={data.issued_at} />
                 <Row label="Training" value={data.training_program_name} />
                 {data.training_start_date && (
