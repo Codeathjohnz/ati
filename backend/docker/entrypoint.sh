@@ -50,4 +50,7 @@ fi
 
 php artisan storage:link || true
 
+# dompdf caches the certificate fonts here; without it every certificate download fails.
+mkdir -p storage/fonts && chown -R www-data:www-data storage/fonts || true
+
 exec "$@"

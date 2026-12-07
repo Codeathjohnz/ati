@@ -29,7 +29,25 @@ export interface VerificationResult {
 }
 
 async function downloadBlob(path: string, filenameHint: string) {
-  const response = await apiClient.get(path, { responseType: 'blob' })
+  let response
+  try {
+    response = await apiClient.get(path, { responseType: 'blob' })
+  } catch (err) {
+    // The error body arrives as a Blob too — turn it back into JSON so the
+    // real reason (e.g. the missing TMIS code) reaches the screen.
+    const res = (err as { response?: { status: number; data: unknown } }).response
+    if (res?.data instanceof Blob) {
+      try {
+        res.data = JSON.parse(await res.data.text())
+      } catch {
+        res.data = {}
+      }
+      if (res.status >= 500) {
+        res.data = { message: "The certificate couldn't be generated right now. Please try again in a moment." }
+      }
+    }
+    throw err
+  }
   const url = URL.createObjectURL(response.data as Blob)
   const link = document.createElement('a')
   link.href = url
