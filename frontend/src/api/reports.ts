@@ -51,10 +51,23 @@ export const reportsApi = {
     window.URL.revokeObjectURL(url)
   },
 
-  /** Opens the PDF in a new tab — the browser's viewer gives View, Print and Save. */
+  /**
+   * Opens a print-ready page in a new tab; its "Print / Save as PDF" button
+   * uses the browser's print dialog. The tab is opened right away (while the
+   * click still counts, so pop-up blockers allow it) and filled in once the
+   * report is ready.
+   */
   pdf: async (report: ReportKey, filters: ReportFilters) => {
-    const response = await apiClient.get(`/reports/${report}/pdf`, { params: clean(filters), responseType: 'blob' })
-    const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }))
-    window.open(url, '_blank')
+    const tab = window.open('', '_blank')
+    tab?.document.write('<p style="font-family:sans-serif;padding:24px;color:#475569">Preparing the report…</p>')
+    try {
+      const response = await apiClient.get(`/reports/${report}/pdf`, { params: clean(filters), responseType: 'blob' })
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/html' }))
+      if (tab) tab.location.href = url
+      else window.open(url, '_blank')
+    } catch (err) {
+      tab?.close()
+      throw err
+    }
   },
 }

@@ -311,18 +311,20 @@ class ReportController extends Controller
     }
 
     /**
-     * Rendered inline (not force-downloaded) so opening it in a browser tab
-     * gives View, Print, and Download for free via the native PDF viewer.
+     * A print-ready HTML page (opened in a new tab): the browser's print
+     * dialog gives Print and Save as PDF. dompdf needed minutes and gigabytes
+     * of memory for the full 2,000+ row reports, so it isn't used here.
      */
     private function pdf(string $title, array $headers, array $rows, string $filename, array $filters = [])
     {
-        $pdf = Pdf::loadView('reports.generic-table', [
+        $logoPath = public_path('images/certificate/logos.png');
+
+        return response()->view('reports.generic-table', [
             'title' => $title,
             'headers' => $headers,
             'rows' => $rows,
             'filters' => $filters,
-        ])->setPaper('a4', 'landscape');
-
-        return $pdf->stream($filename);
+            'logo' => is_file($logoPath) ? 'data:image/png;base64,'.base64_encode(file_get_contents($logoPath)) : null,
+        ])->header('Content-Type', 'text/html; charset=UTF-8');
     }
 }

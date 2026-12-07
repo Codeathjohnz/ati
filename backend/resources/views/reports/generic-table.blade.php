@@ -1,45 +1,84 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }}</title>
+    {{--
+        A print-ready page rather than a server-made PDF: with thousands of
+        rows dompdf needed minutes and gigabytes of memory, while the browser
+        lays this out instantly and its print dialog offers Print and Save as PDF.
+    --}}
     <style>
-        body { font-family: DejaVu Sans, sans-serif; font-size: 12px; color: #1a1a1a; }
-        h1 { font-size: 18px; margin-bottom: 0; }
+        @page { size: A4 landscape; margin: 12mm; }
+        * { box-sizing: border-box; }
+        body { font-family: "Segoe UI", Roboto, Arial, sans-serif; font-size: 12px; color: #1a1a1a; margin: 0; background: #f1f5f9; }
+        .toolbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 24px; background: #14532d; color: #fff; }
+        .toolbar span { font-size: 13px; opacity: .85; }
+        .toolbar button { border: 0; border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; background: #fff; color: #14532d; }
+        .sheet { max-width: 1200px; margin: 20px auto; padding: 28px 32px; background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+        header.report { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #15803d; padding-bottom: 12px; }
+        header.report img { height: 52px; width: auto; }
+        h1 { font-size: 18px; margin: 0; }
+        .org { font-size: 11px; color: #555; margin: 2px 0 0; }
         .muted { color: #666; }
-        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-        th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; font-size: 11px; }
-        th { background: #f2f2f2; }
+        .meta { margin: 10px 0 0; font-size: 11px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 14px; }
+        th, td { border: 1px solid #d4d4d4; padding: 5px 7px; text-align: left; font-size: 11px; vertical-align: top; }
+        th { background: #f0fdf4; color: #14532d; }
+        tbody tr:nth-child(even) td { background: #fafafa; }
+        thead { display: table-header-group; } /* repeat the header on every printed page */
+        tr { break-inside: avoid; }
+        @media print {
+            body { background: #fff; }
+            .toolbar { display: none; }
+            .sheet { max-width: none; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }
+            th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
     </style>
 </head>
 <body>
-    <h1>{{ $title }}</h1>
-    <p class="muted">ATI-Caraga Digital Trainee Tracker &middot; Generated {{ now()->format('F j, Y g:i A') }} &middot; {{ count($rows) }} record{{ count($rows) === 1 ? '' : 's' }}</p>
-    @if (! empty($filters))
-        <p class="muted" style="margin-top: 2px;"><strong>Filters:</strong> {{ implode(' · ', $filters) }}</p>
-    @else
-        <p class="muted" style="margin-top: 2px;"><strong>Filters:</strong> none (all records)</p>
-    @endif
+    <div class="toolbar">
+        <span>{{ $title }} &middot; {{ number_format(count($rows)) }} record{{ count($rows) === 1 ? '' : 's' }}</span>
+        <button type="button" onclick="window.print()">Print / Save as PDF</button>
+    </div>
 
-    <table>
-        <thead>
-            <tr>
-                @foreach ($headers as $head)
-                    <th>{{ $head }}</th>
-                @endforeach
-            </tr>
-        </thead>
-        <tbody>
-            @forelse ($rows as $row)
+    <div class="sheet">
+        <header class="report">
+            @if ($logo)
+                <img src="{{ $logo }}" alt="">
+            @endif
+            <div>
+                <h1>{{ $title }}</h1>
+                <p class="org">Agricultural Training Institute &ndash; Regional Training Center XIII &middot; Digital Trainee Tracker</p>
+            </div>
+        </header>
+
+        <p class="meta muted">
+            Generated {{ now()->format('F j, Y g:i A') }} &middot; {{ number_format(count($rows)) }} record{{ count($rows) === 1 ? '' : 's' }}
+            &middot; <strong>Filters:</strong> {{ ! empty($filters) ? implode(' · ', $filters) : 'none (all records)' }}
+        </p>
+
+        <table>
+            <thead>
                 <tr>
-                    @foreach ($row as $cell)
-                        <td>{{ $cell }}</td>
+                    @foreach ($headers as $head)
+                        <th>{{ $head }}</th>
                     @endforeach
                 </tr>
-            @empty
-                <tr><td colspan="{{ count($headers) }}" class="muted">No records found.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @forelse ($rows as $row)
+                    <tr>
+                        @foreach ($row as $cell)
+                            <td>{{ $cell }}</td>
+                        @endforeach
+                    </tr>
+                @empty
+                    <tr><td colspan="{{ count($headers) }}" class="muted">No records found.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
 </body>
 </html>
