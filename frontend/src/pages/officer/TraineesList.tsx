@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { traineesApi, type TraineeFilters } from '../../api/trainees'
 import { metaApi } from '../../api/meta'
 import { extractErrorMessage } from '../../api/client'
-import { Badge, Button, Card, ErrorBlock, Field, ImportedBadge, Input, LoadingBlock, Modal, Pagination, Select, placeOf, sexAge } from '../../components/ui'
+import { Badge, Button, Card, ErrorBlock, Field, Input, LoadingBlock, Modal, Pagination, Select, placeOf, sexAge } from '../../components/ui'
 import RegistrationQrPicker from '../../components/RegistrationQrPicker'
 
 const emptyFilters: TraineeFilters = {}
@@ -157,7 +157,7 @@ export default function TraineesList() {
                 <tbody className="divide-y divide-slate-100">
                   {data.data.map((t) => (
                     <tr key={t.id}>
-                      <td className="px-5 py-3 font-medium text-slate-800">{t.full_name}<ImportedBadge source={t.source} /></td>
+                      <td className="px-5 py-3 font-medium text-slate-800">{t.full_name}</td>
                       <td className="px-5 py-3 text-slate-600">{sexAge(t)}</td>
                       <td className="px-5 py-3 text-slate-600">{placeOf(t)}</td>
                       <td className="px-5 py-3 text-slate-600">{t.organization_affiliation ?? '—'}</td>

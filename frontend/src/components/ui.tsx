@@ -188,15 +188,6 @@ export function placeOf(t: { city_municipality: string | null; province: string 
   return [t.city_municipality, t.province].filter(Boolean).join(', ') || 'Location not specified'
 }
 
-export function ImportedBadge({ source }: { source?: string | null }) {
-  if (source !== 'rp_evaluation_dataset') return null
-  return (
-    <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700" title="Created from the RP evaluation dataset — complete this profile">
-      Imported
-    </span>
-  )
-}
-
 const reviewStatusLabels: Record<'pending' | 'approved' | 'needs_revision', string> = {
   pending: 'Pending Review',
   approved: 'Approved',
