@@ -3,8 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { traineesApi } from '../../api/trainees'
-import { trainingHistoryApi, type TrainingHistoryPayload } from '../../api/trainingHistory'
-import { trainingProgramsApi } from '../../api/trainingPrograms'
+import { trainingHistoryApi } from '../../api/trainingHistory'
 import { documentsApi } from '../../api/documents'
 import { competencyGapsApi } from '../../api/competencyGaps'
 import CompetencyAnalysis from '../../components/CompetencyAnalysis'
@@ -27,8 +26,6 @@ import {
   Modal,
   PasswordInput,
   ReviewStatusBadge,
-  Select,
-  Textarea,
   YesNoBadge,
 } from '../../components/ui'
 
@@ -195,24 +192,10 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
 
 function TrainingHistoryTab({ traineeId }: { traineeId: number }) {
   const queryClient = useQueryClient()
-  const [modalOpen, setModalOpen] = useState(false)
-  const [form, setForm] = useState<TrainingHistoryPayload>({ training_program_id: 0, date_attended: '', remarks: '' })
-  const [error, setError] = useState<string | null>(null)
 
   const { data: history, isLoading } = useQuery({
     queryKey: ['trainees', traineeId, 'training-history'],
     queryFn: () => trainingHistoryApi.list(traineeId),
-  })
-  const { data: programs } = useQuery({ queryKey: ['training-programs', 'all'], queryFn: () => trainingProgramsApi.list({ per_page: 100 }) })
-
-  const createMutation = useMutation({
-    mutationFn: () => trainingHistoryApi.create(traineeId, form),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['trainees', traineeId] })
-      setModalOpen(false)
-      setForm({ training_program_id: 0, date_attended: '', remarks: '' })
-    },
-    onError: (err) => setError(extractErrorMessage(err)),
   })
 
   const deleteMutation = useMutation({
@@ -224,8 +207,7 @@ function TrainingHistoryTab({ traineeId }: { traineeId: number }) {
     <Card>
       <CardHeader
         title="Training History Records"
-        subtitle="Programs attended, chain level, and date."
-        action={<Button size="sm" onClick={() => { setError(null); setModalOpen(true) }}>+ Record Attendance</Button>}
+        subtitle="Programs attended, chain level, and date — recorded when the trainee scans the training's attendance QR code."
       />
       {isLoading && <LoadingBlock />}
       <div className="divide-y divide-slate-100">
@@ -245,35 +227,6 @@ function TrainingHistoryTab({ traineeId }: { traineeId: number }) {
         {history?.length === 0 && <p className="px-5 py-8 text-center text-sm text-slate-400">No training history recorded yet.</p>}
       </div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Record Training Attendance">
-        <div className="space-y-4">
-          {error && <ErrorBlock message={error} />}
-          <Field label="Training Program">
-            <Select
-              value={form.training_program_id || ''}
-              onChange={(e) => setForm({ ...form, training_program_id: Number(e.target.value) })}
-            >
-              <option value="">Select a training program…</option>
-              {programs?.data.map((p) => (
-                <option key={p.id} value={p.id}>{p.name} ({p.chain_levels.join(', ')})</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Date Attended">
-            <Input type="date" value={form.date_attended} onChange={(e) => setForm({ ...form, date_attended: e.target.value })} />
-          </Field>
-          <Field label="Remarks (optional)">
-            <Textarea rows={2} value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
-          </Field>
-          <Button
-            className="w-full"
-            disabled={!form.training_program_id || !form.date_attended || createMutation.isPending}
-            onClick={() => createMutation.mutate()}
-          >
-            Save Attendance Record
-          </Button>
-        </div>
-      </Modal>
     </Card>
   )
 }

@@ -18,7 +18,7 @@ class ReportPdfTest extends TestCase
         return User::factory()->create(['role' => User::ROLE_PROJECT_OFFICER]);
     }
 
-    public function test_attendance_pdf_renders_inline(): void
+    public function test_attendance_report_opens_as_a_print_ready_page(): void
     {
         $trainee = TraineeProfile::factory()->create();
         $program = TrainingProgram::factory()->create();
@@ -31,36 +31,44 @@ class ReportPdfTest extends TestCase
         $response = $this->actingAs($this->asOfficer())->get('/api/v1/reports/attendance/pdf');
 
         $response->assertOk();
-        $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
+        // A print-ready page (the browser's dialog prints / saves it as PDF).
+        $this->assertStringContainsString('text/html', $response->headers->get('Content-Type'));
+        $response->assertSee('Print / Save as PDF');
     }
 
-    public function test_document_compliance_pdf_renders_inline(): void
+    public function test_document_compliance_report_opens_as_a_print_ready_page(): void
     {
         TraineeProfile::factory()->create();
 
         $response = $this->actingAs($this->asOfficer())->get('/api/v1/reports/document-compliance/pdf');
 
         $response->assertOk();
-        $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
+        // A print-ready page (the browser's dialog prints / saves it as PDF).
+        $this->assertStringContainsString('text/html', $response->headers->get('Content-Type'));
+        $response->assertSee('Print / Save as PDF');
     }
 
-    public function test_competency_gaps_pdf_renders_inline(): void
+    public function test_competency_gaps_report_opens_as_a_print_ready_page(): void
     {
         TraineeProfile::factory()->create();
 
         $response = $this->actingAs($this->asOfficer())->get('/api/v1/reports/competency-gaps/pdf');
 
         $response->assertOk();
-        $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
+        // A print-ready page (the browser's dialog prints / saves it as PDF).
+        $this->assertStringContainsString('text/html', $response->headers->get('Content-Type'));
+        $response->assertSee('Print / Save as PDF');
     }
 
-    public function test_demographics_pdf_renders_inline(): void
+    public function test_demographics_report_opens_as_a_print_ready_page(): void
     {
         TraineeProfile::factory()->create();
 
         $response = $this->actingAs($this->asOfficer())->get('/api/v1/reports/demographics/pdf');
 
         $response->assertOk();
-        $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
+        // A print-ready page (the browser's dialog prints / saves it as PDF).
+        $this->assertStringContainsString('text/html', $response->headers->get('Content-Type'));
+        $response->assertSee('Print / Save as PDF');
     }
 }

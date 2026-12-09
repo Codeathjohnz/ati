@@ -109,7 +109,7 @@
     </ol>
 
     <h2>4. Recording Training Attendance</h2>
-    <p>On a trainee's profile, use <b>Training History</b> to log each training program they attended, with the chain level and date — this is what drives their document compliance and competency gap tracking.</p>
+    <p>Attendance is recorded only through the training's <b>Attendance QR</b> code — there is no manual entry and no paper attendance sheet to queue for. On training day, open the program and click <b>Attendance QR</b>; participants scan it with their own phone camera and their attendance is recorded instantly. Each trainee's <b>Training History</b> tab then lists the trainings they attended, with the chain level and date — this is what drives their document compliance and competency gap tracking.</p>
 
     <div class="mock-screen" style="height: 100px;">
         <div style="position: absolute; top: 14px; left: 14px; width: 420px;">
@@ -117,11 +117,10 @@
                 <td style="padding: 6px 0;">Rice Guarding Training &middot; Post-Harvest &middot; 2026-09-19</td>
             </tr></table>
         </div>
-        <div class="mock-button" style="position: absolute; top: 14px; left: 360px;">+ Add</div>
         <div class="badge" style="top: 2px; left: 350px;">1</div>
     </div>
     <ol class="legend">
-        <li><b>1</b> Add a training attendance record for this trainee.</li>
+        <li><b>1</b> A training appears here automatically once the trainee scans its Attendance QR code.</li>
     </ol>
 
     <h2>5. Reviewing &amp; Approving Submitted Documents</h2>

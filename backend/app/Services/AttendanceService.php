@@ -9,10 +9,9 @@ use App\Models\TrainingProgram;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Records a trainee's attendance in a training program — shared by the
- * officer's manual "Record Training Attendance" form and a trainee's own
- * QR-code check-in, so both paths seed the same document_submissions rows
- * and stay behaviorally identical regardless of who triggered them.
+ * Records a trainee's attendance in a training program when they scan the
+ * training's attendance QR code (the only way attendance is recorded), and
+ * seeds the document_submissions rows for it.
  */
 class AttendanceService
 {

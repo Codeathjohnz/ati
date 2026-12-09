@@ -8,8 +8,6 @@ use App\Http\Resources\TrainingHistoryResource;
 use App\Models\ActivityLog;
 use App\Models\TraineeProfile;
 use App\Models\TrainingHistory;
-use App\Models\TrainingProgram;
-use App\Services\AttendanceService;
 use Illuminate\Http\Request;
 
 class TrainingHistoryController extends Controller
@@ -27,23 +25,6 @@ class TrainingHistoryController extends Controller
      * active required document so the Document Status Tracker has something
      * to track from day one.
      */
-    public function store(TrainingHistoryRequest $request, TraineeProfile $trainee, AttendanceService $attendance)
-    {
-        $program = TrainingProgram::findOrFail($request->validated('training_program_id'));
-
-        $history = $attendance->record(
-            $trainee,
-            $program,
-            $request->validated('date_attended'),
-            $request->validated('remarks'),
-            $request->user()->id,
-        );
-
-        ActivityLog::record($request->user()->id, 'training_history.created', 'TraineeProfile', $trainee->id, "Recorded attendance of {$trainee->full_name} in \"{$program->name}\".");
-
-        return new TrainingHistoryResource($history->load('trainingProgram'));
-    }
-
     public function update(TrainingHistoryRequest $request, TrainingHistory $trainingHistory)
     {
         $trainingHistory->update([

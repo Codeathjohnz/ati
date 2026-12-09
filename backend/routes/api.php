@@ -101,7 +101,7 @@ Route::prefix('v1')->group(function () {
             Route::get('trainees/{trainee}/activity-history/print', [ReportController::class, 'traineeActivityHistoryPdf']);
 
             Route::get('trainees/{trainee}/training-history', [TrainingHistoryController::class, 'index']);
-            Route::post('trainees/{trainee}/training-history', [TrainingHistoryController::class, 'store']);
+            // No manual "record attendance": attendance comes only from the training's attendance QR code (me/attend).
             Route::put('training-history/{trainingHistory}', [TrainingHistoryController::class, 'update']);
             Route::delete('training-history/{trainingHistory}', [TrainingHistoryController::class, 'destroy']);
 
