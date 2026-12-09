@@ -80,6 +80,11 @@ export function AppShell({ navItems, children, badge }: { navItems: NavItem[]; c
             <span className={clsx('mt-0.5 inline-block rounded-full px-2 py-px text-[10px] font-semibold uppercase tracking-wide', theme.pill)}>{badge}</span>
           </div>
         </div>
+        {/* Phones show only the avatar in the header, so the name lives in the menu there. */}
+        <div className="border-b border-slate-100 px-5 py-3 sm:hidden">
+          <p className="truncate text-sm font-medium text-slate-900">{user?.name}</p>
+          <p className="text-xs text-slate-500">{user ? roleLabels[user.role] : ''}</p>
+        </div>
         <nav className="flex flex-col gap-1 p-3">
           {navItems.map((item) => (
             <NavLink
@@ -107,29 +112,29 @@ export function AppShell({ navItems, children, badge }: { navItems: NavItem[]; c
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className={clsx('h-1', theme.stripe)} />
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6">
+        <header className="flex h-16 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 sm:px-4 md:px-6">
           <button className="rounded-md p-2 text-slate-500 hover:bg-slate-100 md:hidden" onClick={() => setMobileOpen(true)}>
             ☰
           </button>
           <div className="hidden md:block" />
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {user?.role === 'trainee' && <NotificationBell upcomingPath="/trainee/upcoming-training" />}
-            <div className="text-right">
-              <p className="text-sm font-medium leading-tight text-slate-900">{user?.name}</p>
+            <div className="hidden min-w-0 text-right sm:block">
+              <p className="truncate text-sm font-medium leading-tight text-slate-900">{user?.name}</p>
               <span className={clsx('inline-block rounded-full px-2 py-px text-[11px] font-medium leading-tight', theme.pill)}>{user ? roleLabels[user.role] : ''}</span>
             </div>
-            <div className={clsx('flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold', theme.avatar)}>
+            <div title={user ? `${user.name} · ${roleLabels[user.role]}` : undefined} className={clsx('flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold', theme.avatar)}>
               {user?.name?.charAt(0).toUpperCase()}
             </div>
             <button
               onClick={() => setConfirmLogoutOpen(true)}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="shrink-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 sm:px-3"
             >
               Log out
             </button>
           </div>
         </header>
-        <main className="flex-1 overflow-x-hidden p-4 md:p-6">
+        <main className="flex-1 overflow-x-hidden p-3 pb-24 sm:p-4 sm:pb-24 md:p-6">
           <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
         </main>
       </div>

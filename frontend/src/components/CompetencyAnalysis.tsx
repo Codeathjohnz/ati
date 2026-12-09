@@ -29,28 +29,32 @@ export function CompetencyLevelBadge({ level }: { level: CompetencyLevel | null 
  */
 function ChainTable({ rows, commodities }: { rows: ChainLevelGap[]; commodities?: CommodityCompetency[] }) {
   return (
+    // On phones the "Required" column is dropped — a not-required level is
+    // already greyed out and its status reads "Not Required".
     <table className="w-full text-sm">
       <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
         <tr>
-          <th className="px-4 py-2">Chain Level</th>
-          <th className="px-4 py-2">Required</th>
-          <th className="px-4 py-2">{commodities ? 'By commodity (required courses done)' : 'Completed'}</th>
-          <th className="px-4 py-2">Gap Status</th>
+          <th className="px-3 py-2 sm:px-4">Chain Level</th>
+          <th className="hidden px-4 py-2 sm:table-cell">Required</th>
+          <th className="px-3 py-2 sm:px-4">
+            {commodities ? <>By commodity<span className="hidden sm:inline"> (required courses done)</span></> : 'Completed'}
+          </th>
+          <th className="px-3 py-2 sm:px-4"><span className="hidden sm:inline">Gap </span>Status</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-slate-100">
         {rows.map((r) => (
           <tr key={r.chain_level} className={clsx(!r.required && 'text-slate-400')}>
-            <td className="px-4 py-2 font-medium">{r.chain_level}</td>
-            <td className="px-4 py-2">{r.required ? 'Yes' : 'No'}</td>
-            <td className="px-4 py-2">
+            <td className="px-3 py-2 font-medium sm:px-4">{r.chain_level}</td>
+            <td className="hidden px-4 py-2 sm:table-cell">{r.required ? 'Yes' : 'No'}</td>
+            <td className="px-3 py-2 sm:px-4">
               {commodities ? (
                 <LevelByCommodity level={r.chain_level} commodities={commodities} />
               ) : r.required && r.required_courses != null ? (
                 `${r.completed_courses} of ${r.required_courses}`
               ) : r.completed ? 'Yes' : 'No'}
             </td>
-            <td className="px-4 py-2"><Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge></td>
+            <td className="px-3 py-2 sm:px-4"><Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge></td>
           </tr>
         ))}
       </tbody>

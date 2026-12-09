@@ -146,23 +146,30 @@ export default function TraineesList() {
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
-                    <th className="px-5 py-2.5">Name</th>
-                    <th className="px-5 py-2.5">Sex / Age</th>
-                    <th className="px-5 py-2.5">Location</th>
-                    <th className="px-5 py-2.5">Organization</th>
-                    <th className="px-5 py-2.5">Trainings</th>
-                    <th className="px-5 py-2.5" />
+                    <th className="px-3 py-2.5 sm:px-5">Name</th>
+                    <th className="hidden px-5 py-2.5 md:table-cell">Sex / Age</th>
+                    <th className="hidden px-5 py-2.5 md:table-cell">Location</th>
+                    <th className="hidden px-5 py-2.5 lg:table-cell">Organization</th>
+                    <th className="hidden px-5 py-2.5 sm:table-cell">Trainings</th>
+                    <th className="px-3 py-2.5 sm:px-5" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {data.data.map((t) => (
                     <tr key={t.id}>
-                      <td className="px-5 py-3 font-medium text-slate-800">{t.full_name}</td>
-                      <td className="px-5 py-3 text-slate-600">{sexAge(t)}</td>
-                      <td className="px-5 py-3 text-slate-600">{placeOf(t)}</td>
-                      <td className="px-5 py-3 text-slate-600">{t.organization_affiliation ?? '—'}</td>
-                      <td className="px-5 py-3 text-slate-600">{t.training_count ?? 0}</td>
-                      <td className="px-5 py-3 text-right">
+                      <td className="px-3 py-3 font-medium text-slate-800 sm:px-5">
+                        {t.full_name}
+                        {/* Phones: the hidden columns, folded under the name. */}
+                        <p className="mt-0.5 text-xs font-normal text-slate-500 md:hidden">
+                          {sexAge(t)} · {placeOf(t)}
+                          <span className="sm:hidden"> · {t.training_count ?? 0} training{(t.training_count ?? 0) === 1 ? '' : 's'}</span>
+                        </p>
+                      </td>
+                      <td className="hidden px-5 py-3 text-slate-600 md:table-cell">{sexAge(t)}</td>
+                      <td className="hidden px-5 py-3 text-slate-600 md:table-cell">{placeOf(t)}</td>
+                      <td className="hidden px-5 py-3 text-slate-600 lg:table-cell">{t.organization_affiliation ?? '—'}</td>
+                      <td className="hidden px-5 py-3 text-slate-600 sm:table-cell">{t.training_count ?? 0}</td>
+                      <td className="px-3 py-3 text-right sm:px-5">
                         <Link to={`/officer/trainees/${t.id}`}>
                           <Button size="sm" variant="secondary">View</Button>
                         </Link>

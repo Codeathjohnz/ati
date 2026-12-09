@@ -136,6 +136,25 @@ export default function TrainingPrograms() {
     setModalOpen(false)
   }
 
+  /** Registration QR / Edit / More — in the last column on wide screens, under the name on phones. */
+  function programActions(p: TrainingProgram) {
+    return (
+      <>
+        <Button size="sm" onClick={() => setShareProgram(p)}>Registration QR</Button>
+        <Button size="sm" variant="secondary" onClick={() => openEdit(p)}>Edit</Button>
+        <MoreMenu
+          items={[
+            { label: 'Attendance QR', onClick: () => setQrProgram(p) },
+            { label: 'Pre-/Post-Tests', onClick: () => setTestsProgram(p) },
+            { label: 'Evaluation forms', onClick: () => setEvalProgram(p) },
+            { label: 'Master list', onClick: () => setRegistrantsProgram(p) },
+            { label: 'Delete', danger: true, onClick: () => { if (confirm(`Delete "${p.name}"?`)) deleteMutation.mutate(p.id) } },
+          ]}
+        />
+      </>
+    )
+  }
+
   function handleSubmit() {
     setError(null)
     const resource_persons = (form.resource_persons ?? []).map((n) => n.trim()).filter(Boolean)
@@ -204,12 +223,12 @@ export default function TrainingPrograms() {
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
-                    <th className="min-w-[18rem] px-5 py-2.5">Training</th>
-                    <th className="px-4 py-2.5">Chain Level</th>
-                    <th className="px-4 py-2.5">Dates</th>
-                    <th className="px-4 py-2.5 text-right">Attendees</th>
-                    <th className="px-4 py-2.5 text-right">Registrants</th>
-                    <th className="px-4 py-2.5" />
+                    <th className="px-3 py-2.5 sm:px-5 md:min-w-[18rem]">Training</th>
+                    <th className="hidden px-4 py-2.5 md:table-cell">Chain Level</th>
+                    <th className="hidden px-4 py-2.5 md:table-cell">Dates</th>
+                    <th className="hidden px-4 py-2.5 text-right lg:table-cell">Attendees</th>
+                    <th className="hidden px-4 py-2.5 text-right md:table-cell">Registrants</th>
+                    <th className="hidden px-4 py-2.5 md:table-cell" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -221,8 +240,8 @@ export default function TrainingPrograms() {
                         {i === 0 && active && <GroupRow label="Active & joined trainings" />}
                         {!active && (i === 0 || prevActive) && <GroupRow label="Past & other trainings" />}
                         <tr className={active ? 'bg-brand-50/50' : undefined}>
-                          <td className={clsx('px-5 py-3', active && 'border-l-4 border-brand-500')}>
-                            <div className="flex items-center gap-3">
+                          <td className={clsx('px-3 py-3 sm:px-5', active && 'border-l-4 border-brand-500')}>
+                            <div className="flex items-start gap-3 md:items-center">
                               {p.poster_url ? (
                                 <img src={p.poster_url} alt="" className="h-14 w-11 shrink-0 rounded-md border border-slate-200 object-cover" loading="lazy" />
                               ) : (
@@ -238,33 +257,31 @@ export default function TrainingPrograms() {
                                   {p.is_posted && <Badge tone="slate">Posted</Badge>}
                                   {!p.tmis_code && p.status !== 'cancelled' && <Badge tone="amber">TMIS code needed</Badge>}
                                 </div>
+                                {/* Phones: the hidden columns and the actions, under the name. */}
+                                <p className="mt-1.5 text-xs text-slate-500 md:hidden">
+                                  {p.chain_levels.join(', ')} · {p.start_date}{p.end_date && p.end_date !== p.start_date ? ` to ${p.end_date}` : ''} ·{' '}
+                                  <button className="underline decoration-dotted" onClick={() => setRegistrantsProgram(p)}>{p.registration_count ?? 0} registrant{(p.registration_count ?? 0) === 1 ? '' : 's'}</button>
+                                </p>
+                                <div className="mt-2 flex flex-wrap items-center gap-1.5 md:hidden">
+                                  {programActions(p)}
+                                </div>
                               </div>
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-slate-600">{p.chain_levels.join(', ')}</td>
-                          <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                          <td className="hidden px-4 py-3 text-slate-600 md:table-cell">{p.chain_levels.join(', ')}</td>
+                          <td className="hidden whitespace-nowrap px-4 py-3 text-slate-600 md:table-cell">
                             {p.start_date}
                             {p.end_date && p.end_date !== p.start_date && <span className="block text-xs text-slate-400">to {p.end_date}</span>}
                           </td>
-                          <td className="px-4 py-3 text-right tabular-nums text-slate-600">{p.attendee_count ?? 0}</td>
-                          <td className="px-4 py-3 text-right tabular-nums">
+                          <td className="hidden px-4 py-3 text-right tabular-nums text-slate-600 lg:table-cell">{p.attendee_count ?? 0}</td>
+                          <td className="hidden px-4 py-3 text-right tabular-nums md:table-cell">
                             <button className="text-slate-700 underline decoration-dotted hover:text-brand-700" onClick={() => setRegistrantsProgram(p)} title="Open master list">
                               {p.registration_count ?? 0}
                             </button>
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="hidden px-4 py-3 md:table-cell">
                             <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                              <Button size="sm" onClick={() => setShareProgram(p)}>Registration QR</Button>
-                              <Button size="sm" variant="secondary" onClick={() => openEdit(p)}>Edit</Button>
-                              <MoreMenu
-                                items={[
-                                  { label: 'Attendance QR', onClick: () => setQrProgram(p) },
-                                  { label: 'Pre-/Post-Tests', onClick: () => setTestsProgram(p) },
-                                  { label: 'Evaluation forms', onClick: () => setEvalProgram(p) },
-                                  { label: 'Master list', onClick: () => setRegistrantsProgram(p) },
-                                  { label: 'Delete', danger: true, onClick: () => { if (confirm(`Delete "${p.name}"?`)) deleteMutation.mutate(p.id) } },
-                                ]}
-                              />
+                              {programActions(p)}
                             </div>
                           </td>
                         </tr>

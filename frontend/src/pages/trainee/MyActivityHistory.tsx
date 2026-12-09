@@ -69,7 +69,7 @@ export default function MyActivityHistory() {
         <CardHeader title="Activity Log" />
         <div className="divide-y divide-slate-100">
           {data.activity_log.map((log) => (
-            <div key={log.id} className="flex items-start justify-between gap-4 px-5 py-3 text-sm">
+            <div key={log.id} className="flex flex-col gap-0.5 px-4 py-3 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-5">
               <p className="text-slate-800">{log.description ?? log.action}</p>
               <span className="shrink-0 text-xs text-slate-400">{new Date(log.created_at).toLocaleString()}</span>
             </div>

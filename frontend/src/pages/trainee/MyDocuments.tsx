@@ -18,7 +18,7 @@ export default function MyDocuments() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">My Document Status</h1>
           <p className="text-sm text-slate-500">
@@ -35,7 +35,7 @@ export default function MyDocuments() {
         <Card key={entry.training_history_id}>
           <CardHeader
             title={
-              <span className="flex items-center gap-2">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 {entry.training_program_name ?? 'Training'}
                 {entry.chain_levels && entry.chain_levels.length > 0 && (
                   <Badge tone="blue">{entry.chain_levels.join(', ')}</Badge>
