@@ -115,6 +115,8 @@ export default function Reports() {
         </p>
       </div>
 
+      {user?.role === 'admin' && <RpEvaluationReports />}
+
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-900">Filters</h2>
@@ -197,8 +199,6 @@ export default function Reports() {
           />
         ))}
       </div>
-
-      {user?.role === 'admin' && <RpEvaluationReports />}
     </div>
   )
 }

@@ -90,6 +90,7 @@ export function AppShell({ navItems, children, badge }: { navItems: NavItem[]; c
             <NavLink
               key={item.to}
               to={item.to}
+              end={item.to.split("/").length === 2}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
                 clsx(

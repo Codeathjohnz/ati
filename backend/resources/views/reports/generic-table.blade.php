@@ -24,9 +24,15 @@
         .muted { color: #666; }
         .meta { margin: 10px 0 0; font-size: 11px; }
         table { width: 100%; border-collapse: collapse; margin-top: 14px; }
-        th, td { border: 1px solid #d4d4d4; padding: 5px 7px; word-break: break-word; text-align: left; font-size: 11px; vertical-align: top; }
+        th, td { border: 1px solid #d4d4d4; padding: 5px 7px; word-break: normal; overflow-wrap: normal; hyphens: none; text-align: left; font-size: 11px; vertical-align: top; }
         th { background: #f0fdf4; color: #14532d; }
         tbody tr:nth-child(even) td { background: #fafafa; }
+        /* Wide reports (e.g. the 20-column RP evaluation): smaller text so every column fits a landscape page. */
+        table.wide th, table.wide td { font-size: 8.5px; padding: 3px 4px; }
+        table.wide td.short { white-space: nowrap; }
+        table.wide td.long { min-width: 110px; }
+        table.wide th { font-size: 8px; }
+        .sheet.wide { max-width: none; margin: 20px 16px; }
         thead { display: table-header-group; } /* repeat the header on every printed page */
         tr { break-inside: avoid; }
         @media print {
@@ -43,7 +49,8 @@
         <button type="button" onclick="window.print()">Print / Save as PDF</button>
     </div>
 
-    <div class="sheet">
+    @php $wide = count($headers) > 12; @endphp
+    <div @class(['sheet', 'wide' => $wide])>
         <header class="report">
             @if ($logo)
                 <img src="{{ $logo }}" alt="">
@@ -62,7 +69,7 @@
             <p class="meta" style="background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;padding:8px 10px;color:#78350f">{{ $note }}</p>
         @endif
 
-        <table>
+        <table @class(['wide' => $wide])>
             <thead>
                 <tr>
                     @foreach ($headers as $head)
@@ -74,7 +81,8 @@
                 @forelse ($rows as $row)
                     <tr>
                         @foreach ($row as $cell)
-                            <td>{{ $cell }}</td>
+                            @php $len = mb_strlen((string) $cell); @endphp
+                            <td @class(['short' => $wide && $len <= 10, 'long' => $wide && $len > 40])>{{ $cell }}</td>
                         @endforeach
                     </tr>
                 @empty

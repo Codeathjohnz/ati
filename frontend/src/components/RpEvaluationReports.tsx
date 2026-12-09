@@ -44,8 +44,7 @@ export default function RpEvaluationReports() {
   return (
     <Card className="overflow-hidden">
       <div className="border-b border-slate-100 bg-gradient-to-r from-violet-50 to-white p-5">
-        <p className="text-xs font-semibold uppercase tracking-widest text-violet-700">Admin · ATI dataset format</p>
-        <h2 className="mt-1 text-lg font-semibold text-slate-900">Resource Person Evaluation Reports</h2>
+        <h2 className="text-lg font-semibold text-slate-900">Resource Person Evaluation Reports</h2>
         <p className="mt-1 text-sm text-slate-600">
           The same sheets and columns as ATI's own RP evaluation exports — imported records plus every evaluation submitted in the portal.
           Leave the filters empty for everything.
