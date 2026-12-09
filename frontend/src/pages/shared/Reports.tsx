@@ -7,6 +7,8 @@ import { competencyStandardsApi } from '../../api/competencyStandards'
 import { trainingProgramsApi } from '../../api/trainingPrograms'
 import { extractErrorMessage } from '../../api/client'
 import { Button, Card, ErrorBlock, Field, Input, Select } from '../../components/ui'
+import RpEvaluationReports from '../../components/RpEvaluationReports'
+import { useAuth } from '../../context/AuthContext'
 
 type ReportDef = {
   key: ReportKey
@@ -75,6 +77,7 @@ function useDebounced<T>(value: T, ms = 400) {
 }
 
 export default function Reports() {
+  const { user } = useAuth()
   const [filters, setFilters] = useState<ReportFilters>({})
   const debounced = useDebounced(filters)
   const set = (key: keyof ReportFilters, value: string) =>
@@ -194,6 +197,8 @@ export default function Reports() {
           />
         ))}
       </div>
+
+      {user?.role === 'admin' && <RpEvaluationReports />}
     </div>
   )
 }

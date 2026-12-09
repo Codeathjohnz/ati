@@ -24,7 +24,7 @@
         .muted { color: #666; }
         .meta { margin: 10px 0 0; font-size: 11px; }
         table { width: 100%; border-collapse: collapse; margin-top: 14px; }
-        th, td { border: 1px solid #d4d4d4; padding: 5px 7px; text-align: left; font-size: 11px; vertical-align: top; }
+        th, td { border: 1px solid #d4d4d4; padding: 5px 7px; word-break: break-word; text-align: left; font-size: 11px; vertical-align: top; }
         th { background: #f0fdf4; color: #14532d; }
         tbody tr:nth-child(even) td { background: #fafafa; }
         thead { display: table-header-group; } /* repeat the header on every printed page */
@@ -58,6 +58,9 @@
             Generated {{ now()->format('F j, Y g:i A') }} &middot; {{ number_format(count($rows)) }} record{{ count($rows) === 1 ? '' : 's' }}
             &middot; <strong>Filters:</strong> {{ ! empty($filters) ? implode(' · ', $filters) : 'none (all records)' }}
         </p>
+        @if (! empty($note))
+            <p class="meta" style="background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;padding:8px 10px;color:#78350f">{{ $note }}</p>
+        @endif
 
         <table>
             <thead>

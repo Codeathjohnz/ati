@@ -83,6 +83,9 @@ Route::prefix('v1')->group(function () {
             Route::get('storage', [StorageMonitorController::class, 'index']);
             Route::get('rp-rankings', [RpRankingController::class, 'index']);
             Route::get('rp-rankings/{key}', [RpRankingController::class, 'show']);
+            // RP evaluation reports in ATI's own export layout (Excel / print).
+            Route::get('rp-evaluation-reports/{type}/download', [\App\Http\Controllers\Api\Admin\RpEvaluationReportController::class, 'download'])->whereIn('type', ['full', 'topic']);
+            Route::get('rp-evaluation-reports/{type}/print', [\App\Http\Controllers\Api\Admin\RpEvaluationReportController::class, 'print'])->whereIn('type', ['full', 'topic']);
             Route::apiResource('required-documents', RequiredDocumentController::class)
                 ->except(['show'])
                 ->parameters(['required-documents' => 'requiredDocument']);
