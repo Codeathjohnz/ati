@@ -44,26 +44,42 @@ class RpEvaluationReportService
 
     private const METHOD = ['effective' => 2, 'not effective' => 1];
 
-    /** Yields the report's rows (without the header), oldest delivery first. */
+    /**
+     * Yields the report's rows (without the header), newest delivery first;
+     * within one training the respondents stay in order (1, 2, 3…).
+     */
     public function rows(string $type, Request $request): \Generator
     {
-        $rpCodes = $this->rpCodes();
+        // Portal evaluations are few: build them up front, then merge them in by date.
+        $portal = $this->portalRows($type, $request);
+        $p = 0;
 
         $historical = ($type === 'topic' ? HistoricalRpTopicEvaluation::query() : HistoricalRpEvaluation::query())
-            ->orderBy('delivery_date')->orderBy('training_code')->orderBy('resource_person_name')->orderBy('respondent_num');
+            ->orderByDesc('delivery_date')->orderBy('training_code')->orderBy('resource_person_name')->orderBy('respondent_num')->orderBy('id');
         $this->filter($historical, $request, 'delivery_date', 'training_title', 'training_code', 'resource_person_name');
         foreach ($historical->lazy(1000) as $h) {
+            $date = $h->delivery_date?->toDateString();
+            while ($p < count($portal) && $portal[$p][6] > (string) $date) {
+                yield $portal[$p++];
+            }
             yield $type === 'topic'
                 ? [$h->respondent_num, $h->respondent_name, $h->rp_code, $h->training_code, $h->resource_person_name, $h->training_title,
-                    $h->delivery_date?->toDateString(), $h->topic, $h->relevance, $h->time_allocation, $h->suggested_time_allocation,
+                    $date, $h->topic, $h->relevance, $h->time_allocation, $h->suggested_time_allocation,
                     $h->methodology, $h->suggested_methodology]
                 : [$h->respondent_num, $h->respondent_name, $h->rp_code, $h->training_code, $h->resource_person_name, $h->training_title,
-                    $h->delivery_date?->toDateString(), ...array_map(fn ($k) => $h->{$k}, self::RATINGS),
+                    $date, ...array_map(fn ($k) => $h->{$k}, self::RATINGS),
                     $h->liked_about_rp, $h->disliked_about_rp, $h->other_remarks];
         }
+        while ($p < count($portal)) {
+            yield $portal[$p++];
+        }
+    }
 
-        // Portal evaluations, numbered per training + Resource Person like the exports.
-        $portal = RpEvaluation::query()
+    /** Evaluations submitted in the portal, newest training first, numbered per training + Resource Person like the exports. */
+    private function portalRows(string $type, Request $request): array
+    {
+        $rpCodes = $this->rpCodes();
+        $evaluations = RpEvaluation::query()
             ->with(['trainee', 'trainingHistory.trainingProgram'])
             ->whereHas('trainee', fn ($q) => $q->where(fn ($q) => $q->whereNull('source')->orWhere('source', '<>', 'demo')))
             ->whereHas('trainingHistory.trainingProgram', function ($q) use ($request) {
@@ -75,7 +91,8 @@ class RpEvaluationReportService
             ->sortBy(fn ($e) => [$e->trainingHistory?->trainingProgram?->start_date?->toDateString(), $e->training_history_id]);
 
         $counters = [];
-        foreach ($portal as $e) {
+        $groups = [];
+        foreach ($evaluations as $e) {
             $program = $e->trainingHistory?->trainingProgram;
             $rp = $e->resource_person ?: ($program?->resource_person_name ?? '');
             $key = $program?->id.'|'.mb_strtolower($rp);
@@ -85,7 +102,7 @@ class RpEvaluationReportService
 
             if ($type === 'topic') {
                 foreach ($e->topic_ratings ?? [] as $t) {
-                    yield [...$base, $t['topic'] ?? null,
+                    $groups[$key][] = [...$base, $t['topic'] ?? null,
                         self::RELEVANCE[mb_strtolower($t['relevance'] ?? '')] ?? null,
                         self::TIME[mb_strtolower($t['time_allocation'] ?? '')] ?? null,
                         $t['suggested_time'] ?? null,
@@ -93,9 +110,15 @@ class RpEvaluationReportService
                         $t['suggested_methodology'] ?? null];
                 }
             } else {
-                yield [...$base, ...array_map(fn ($k) => $e->{$k}, self::RATINGS), $e->liked_about_rp, $e->disliked_about_rp, $e->other_remarks];
+                $groups[$key][] = [...$base, ...array_map(fn ($k) => $e->{$k}, self::RATINGS), $e->liked_about_rp, $e->disliked_about_rp, $e->other_remarks];
             }
         }
+
+        // Newest training first; each training's respondents keep their order.
+        $groups = array_values($groups);
+        usort($groups, fn ($a, $b) => strcmp((string) $b[0][6], (string) $a[0][6]));
+
+        return array_merge([], ...$groups);
     }
 
     /** "Mary Grace B. Salve" => "#RP-S4YZD", from the dataset, so the same RP keeps their code. */
