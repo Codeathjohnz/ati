@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { RequireRole } from './RequireRole'
 import RoleRedirect from './RoleRedirect'
+import UpdateReloader from './UpdateReloader'
 import AdminLayout from './AdminLayout'
 import OfficerLayout from './OfficerLayout'
 import TraineeLayout from './TraineeLayout'
@@ -45,6 +46,7 @@ import ScanAttendance from '../pages/trainee/ScanAttendance'
 export default function AppRouter() {
   return (
     <BrowserRouter>
+      <UpdateReloader />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
