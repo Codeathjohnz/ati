@@ -257,6 +257,15 @@ function CertificateButton({ traineeId, trainingProgramId }: { traineeId: number
   )
 }
 
+/** The online Re-Entry Plan's questions (same wording the trainee sees). */
+const RE_ENTRY_QUESTIONS: Record<string, string> = {
+  goals: 'What do you plan to apply from this training?',
+  action_steps: 'What specific steps will you take?',
+  timeline: 'When will you carry them out?',
+  resources_needed: 'What resources or support will you need?',
+  expected_results: 'What results do you expect?',
+}
+
 function DocumentsTab({ traineeId }: { traineeId: number }) {
   const queryClient = useQueryClient()
   const { data, isLoading } = useQuery({
@@ -318,6 +327,20 @@ function DocumentsTab({ traineeId }: { traineeId: number }) {
                     <ReviewStatusBadge submitted={doc.submitted} status={doc.review_status} />
                   </div>
                 </div>
+                {/* A Re-Entry Plan filled in online — read it here before approving. */}
+                {doc.answers && (
+                  <details className="mt-2 rounded-lg border border-slate-200 bg-slate-50">
+                    <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-brand-700">View the online Re-Entry Plan</summary>
+                    <dl className="space-y-2 px-3 pb-3">
+                      {Object.entries(doc.answers).map(([key, answer]) => (
+                        <div key={key}>
+                          <dt className="text-xs text-slate-500">{RE_ENTRY_QUESTIONS[key] ?? key}</dt>
+                          <dd className="whitespace-pre-line text-sm text-slate-800">{answer}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                )}
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {doc.has_attachment && (
                     <Button size="sm" variant="ghost" onClick={() => documentsApi.download(entry.training_history_id, doc.required_document_id)}>

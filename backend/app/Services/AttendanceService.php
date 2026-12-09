@@ -36,6 +36,8 @@ class AttendanceService
                 ]);
             }
 
+            app(DigitalDocumentService::class)->sync($history);
+
             return $history;
         });
     }

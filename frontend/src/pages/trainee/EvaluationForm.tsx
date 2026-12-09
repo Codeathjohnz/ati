@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { traineeSelfApi } from '../../api/traineeSelf'
 import { rpEvaluationsApi } from '../../api/rpEvaluations'
 import { extractErrorMessage } from '../../api/client'
-import { LIKERT_CRITERIA, type TopicRating, type TopicMethodology, type TopicRelevance, type TopicTimeAllocation } from '../../types'
+import { LIKERT_CRITERIA, type RpEvaluation, type TopicRating, type TopicMethodology, type TopicRelevance, type TopicTimeAllocation } from '../../types'
 import { Button, Card, CardHeader, ErrorBlock, LoadingBlock, Textarea } from '../../components/ui'
 
 const RELEVANCE_OPTIONS: TopicRelevance[] = ['Very Relevant', 'Somewhat relevant', 'Not at all relevant']
@@ -135,15 +135,20 @@ export default function EvaluationForm() {
   )
 
   if (rp.submitted) {
+    // Their own evaluation of this RP (an older whole-training evaluation has no RP name).
+    const mine =
+      status?.evaluations.find((e) => (e.resource_person ?? '').toLowerCase() === (rp.name ?? '').toLowerCase()) ??
+      status?.evaluations.find((e) => !e.resource_person)
     return (
       <div className="space-y-6">
         {header}
-        <Card className="p-6 text-center">
+        <Card className="p-5 text-center">
           <p className="text-base font-semibold text-brand-700">You've already evaluated {rp.name ?? 'the resource person'}.</p>
           <p className="mt-1 text-sm text-slate-500">
             {done === rps.length ? `Thank you for your feedback on ${history.training_program?.name}.` : 'Pick another resource person above to continue.'}
           </p>
         </Card>
+        {mine && <SubmittedRpEvaluation evaluation={mine} />}
       </div>
     )
   }
@@ -275,5 +280,53 @@ function RadioRow<T extends string>({ name, label, options, value, onChange }: {
         </label>
       ))}
     </div>
+  )
+}
+
+const LIKERT_LABELS: Record<number, string> = { 5: 'Excellent', 4: 'Very Satisfactory', 3: 'Satisfactory', 2: 'Fair', 1: 'Poor' }
+
+/** A submitted RP evaluation, read-only — so the trainee can see what they answered. */
+function SubmittedRpEvaluation({ evaluation }: { evaluation: RpEvaluation }) {
+  const values = evaluation as unknown as Record<string, number | null>
+  return (
+    <Card>
+      <CardHeader title="Your answers" subtitle={evaluation.created_at ? `Submitted ${new Date(evaluation.created_at).toLocaleString()}` : undefined} />
+      {evaluation.topic_ratings?.length > 0 && (
+        <div className="border-b border-slate-100 px-5 py-3 text-sm">
+          <p className="font-medium text-slate-800">Topics</p>
+          <ul className="mt-2 space-y-2">
+            {evaluation.topic_ratings.map((t, i) => (
+              <li key={i} className="rounded-lg bg-slate-50 px-3 py-2">
+                <p className="font-medium text-slate-700">{t.topic}</p>
+                <p className="text-xs text-slate-500">
+                  {t.relevance} · Time: {t.time_allocation}{t.suggested_time ? ` (${t.suggested_time})` : ''} · Methodology: {t.methodology}
+                  {t.suggested_methodology ? ` (${t.suggested_methodology})` : ''}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <ul className="space-y-1 border-b border-slate-100 px-5 py-3 text-sm">
+        {LIKERT_CRITERIA.map((c) => (
+          <li key={c.key} className="flex items-start justify-between gap-3">
+            <span className="text-slate-600">{c.label}</span>
+            <span className="shrink-0 font-medium text-slate-800">
+              {values[c.key] == null ? '—' : `${values[c.key]} – ${LIKERT_LABELS[values[c.key] as number] ?? ''}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {[
+        ['What you liked', evaluation.liked_about_rp],
+        ['What could be improved', evaluation.disliked_about_rp],
+        ['Other remarks', evaluation.other_remarks],
+      ].map(([label, text]) => (
+        <div key={label} className="px-5 py-2 text-sm">
+          <p className="text-xs uppercase tracking-wide text-slate-400">{label}</p>
+          <p className={clsx('whitespace-pre-line', text ? 'text-slate-700' : 'text-slate-400')}>{text || 'No answer'}</p>
+        </div>
+      ))}
+    </Card>
   )
 }

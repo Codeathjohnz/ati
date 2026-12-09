@@ -72,6 +72,8 @@ export interface TrainingProgram {
   topics: TrainingTopic[] | null
   /** Evaluation forms participants must fill — the officer's checklist. */
   required_evaluations?: EvaluationCode[]
+  /** Trainees complete every document online; uploads are turned off. */
+  digital_documents?: boolean
   chain_levels: ChainLevel[]
   venue: string | null
   training_course_id?: number | null
@@ -128,6 +130,8 @@ export interface DocumentStatusEntry {
   has_attachment: boolean
   attachment_name: string | null
   test_taken?: boolean
+  /** A Re-Entry Plan filled in online (question key => answer). */
+  answers?: Record<string, string> | null
 }
 
 export interface TrainingComplianceEntry {
@@ -136,8 +140,34 @@ export interface TrainingComplianceEntry {
   training_program_name?: string
   chain_levels?: ChainLevel[] | null
   date_attended?: string
+  /** The training is "digital documents only": completed online, no uploads. */
+  digital_documents?: boolean
   documents: DocumentStatusEntry[]
   overall_status: 'Passed' | 'Incomplete' | 'Not Tracked'
+}
+
+export interface ReEntryPlan {
+  answers: Record<string, string> | null
+  submitted: boolean
+  /** Submitted as an uploaded file rather than online. */
+  uploaded: boolean
+  review_status: ReviewStatus | null
+  date_submitted: string | null
+  remarks: string | null
+  questions: Record<string, string>
+}
+
+/** What the system recorded for one training: the QR check-in, forms, profile, Re-Entry Plan. */
+export interface TrainingRecord {
+  training_history_id: number
+  training_program_id: number
+  training_program_name: string | null
+  digital_documents: boolean
+  attendance: { date_attended: string | null; recorded_at: string | null; via_qr: boolean; venue: string | null }
+  evaluation_forms: EvaluationFormStatus[]
+  profile: { field: string; label: string; value: string | null }[]
+  profile_missing: string[]
+  re_entry_plan: ReEntryPlan
 }
 
 export interface DocumentComplianceSummary {

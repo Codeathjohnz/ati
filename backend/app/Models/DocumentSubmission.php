@@ -27,10 +27,12 @@ class DocumentSubmission extends Model
         'attachment_path',
         'attachment_original_name',
         'review_status',
+        'answers',
     ];
 
     protected $casts = [
         'submitted' => 'boolean',
+        'answers' => 'array',
         'date_submitted' => 'date',
     ];
 

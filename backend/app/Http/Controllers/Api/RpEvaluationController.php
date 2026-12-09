@@ -96,6 +96,7 @@ class RpEvaluationController extends Controller
         ]);
 
         RpRankingService::forget();
+        app(\App\Services\DigitalDocumentService::class)->sync($trainingHistory->fresh());
 
         return new RpEvaluationResource($evaluation);
     }

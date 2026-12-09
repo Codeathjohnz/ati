@@ -29,6 +29,7 @@ class TrainingProgram extends Model
         'resource_persons',
         'topics',
         'required_evaluations',
+        'digital_documents',
         'chain_levels',
         'training_course_id',
         'venue',
@@ -48,6 +49,7 @@ class TrainingProgram extends Model
         'start_date' => 'date',
         'end_date' => 'date',
         'is_posted' => 'boolean',
+        'digital_documents' => 'boolean',
         'is_historical' => 'boolean',
     ];
 

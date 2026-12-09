@@ -180,6 +180,9 @@ Route::prefix('v1')->group(function () {
             Route::get('me/training-history/{trainingHistory}/evaluation', [RpEvaluationController::class, 'show']);
             Route::post('me/training-history/{trainingHistory}/evaluation', [RpEvaluationController::class, 'store']);
 
+            Route::get('me/training-history/{trainingHistory}/record', [\App\Http\Controllers\Api\TraineeRecordController::class, 'show']);
+            Route::get('me/training-history/{trainingHistory}/re-entry-plan', [\App\Http\Controllers\Api\TraineeRecordController::class, 'reEntryPlan']);
+            Route::post('me/training-history/{trainingHistory}/re-entry-plan', [\App\Http\Controllers\Api\TraineeRecordController::class, 'submitReEntryPlan']);
             Route::get('me/training-history/{trainingHistory}/forms', [TrainingEvaluationController::class, 'mine']);
             Route::get('me/training-history/{trainingHistory}/forms/{form}', [TrainingEvaluationController::class, 'show']);
             Route::post('me/training-history/{trainingHistory}/forms/{form}', [TrainingEvaluationController::class, 'store']);

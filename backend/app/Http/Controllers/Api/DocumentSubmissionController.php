@@ -101,6 +101,11 @@ class DocumentSubmissionController extends Controller
         $trainee = $request->user()->traineeProfile;
         abort_unless($trainee, 404, 'No trainee profile linked to this account.');
         abort_unless($trainingHistory->trainee_id === $trainee->id, 403, 'This training record does not belong to you.');
+        abort_if(
+            (bool) $trainingHistory->trainingProgram?->digital_documents,
+            422,
+            "This training's documents are completed online — no file uploads are needed."
+        );
 
         $validated = $request->validate([
             'file' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:8192'],

@@ -17,9 +17,15 @@ export default function TraineeDashboard() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">Welcome, {profile.first_name}</h1>
-        <p className="text-sm text-slate-500">Your training history, document status, and competency progress at a glance.</p>
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900">Welcome, {profile.first_name}</h1>
+          <p className="text-sm text-slate-500">Your training history, document status, and competency progress at a glance.</p>
+        </div>
+        {/* On training day: scan the attendance QR right here, no separate scanner app. */}
+        <Link to="/trainee/scan" className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
+          📷 Scan attendance QR
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

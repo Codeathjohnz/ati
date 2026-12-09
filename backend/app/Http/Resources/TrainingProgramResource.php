@@ -18,6 +18,7 @@ class TrainingProgramResource extends JsonResource
             'resource_persons' => $this->resourcePersons(),
             'topics' => $this->topics,
             'required_evaluations' => $this->requiredEvaluations(),
+            'digital_documents' => (bool) $this->digital_documents,
             'chain_levels' => $this->chain_levels,
             'training_course_id' => $this->training_course_id,
             'training_course' => $this->whenLoaded('trainingCourse', fn () => $this->trainingCourse ? [

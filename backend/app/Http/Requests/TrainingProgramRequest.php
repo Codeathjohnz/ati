@@ -31,6 +31,8 @@ class TrainingProgramRequest extends FormRequest
             // Checklist of evaluation forms participants must fill — may be empty.
             'required_evaluations' => ['sometimes', 'array'],
             'required_evaluations.*' => [Rule::in(\App\Support\EvaluationForms::CODES)],
+            // Trainees complete every document online — no file uploads.
+            'digital_documents' => ['sometimes', 'boolean'],
             // The course this program is a batch of (its commodity's competency standard).
             'training_course_id' => ['nullable', 'integer', 'exists:training_courses,id'],
             // One chain level per training — taken from the course when one is chosen.

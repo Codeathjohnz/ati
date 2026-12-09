@@ -21,6 +21,7 @@ export interface TrainingProgramPayload {
   resource_persons?: string[]
   topics?: TrainingTopic[]
   required_evaluations?: EvaluationCode[]
+  digital_documents?: boolean
   chain_levels: string[]
   venue?: string
   start_date: string

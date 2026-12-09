@@ -100,6 +100,9 @@ class TrainingProgramController extends Controller
     public function update(TrainingProgramRequest $request, TrainingProgram $trainingProgram)
     {
         $trainingProgram->update($this->withCourseLevel($request->validated()));
+        if ($trainingProgram->digital_documents) {
+            app(\App\Services\DigitalDocumentService::class)->syncProgram($trainingProgram->id);
+        }
 
         ActivityLog::record($request->user()->id, 'training_program.updated', 'TrainingProgram', $trainingProgram->id, "Updated training program \"{$trainingProgram->name}\".");
 

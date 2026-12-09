@@ -40,6 +40,7 @@ export default function MyDocuments() {
                 {entry.chain_levels && entry.chain_levels.length > 0 && (
                   <Badge tone="blue">{entry.chain_levels.join(', ')}</Badge>
                 )}
+                {entry.digital_documents && <Badge tone="green">All online — no uploads</Badge>}
               </span>
             }
             subtitle={entry.date_attended?.slice(0, 10)}
@@ -47,7 +48,7 @@ export default function MyDocuments() {
           />
           <div className="divide-y divide-slate-100">
             {entry.documents.filter((d) => matchesFilter(d, filter)).map((doc) => (
-              <DocumentRow key={doc.required_document_id} trainingHistoryId={entry.training_history_id} doc={doc} />
+              <DocumentRow key={doc.required_document_id} trainingHistoryId={entry.training_history_id} doc={doc} digital={!!entry.digital_documents} />
             ))}
           </div>
         </Card>
@@ -60,13 +61,29 @@ export default function MyDocuments() {
       {data.per_training.length === 0 && (
         <Card className="px-5 py-10 text-center text-sm text-slate-400">
           Document tracking will appear here once your first training attendance is recorded.
+          <div className="mt-4">
+            <Link to="/trainee/scan">
+              <Button size="sm">📷 Scan attendance QR</Button>
+            </Link>
+          </div>
         </Card>
       )}
     </div>
   )
 }
 
-function DocumentRow({ trainingHistoryId, doc }: { trainingHistoryId: number; doc: DocumentStatusEntry }) {
+/**
+ * Documents the system itself has a record of open that record, so a
+ * trainee can always see their QR check-in, evaluation forms, profile and
+ * online Re-Entry Plan — not just a status badge.
+ */
+const RECORD_LINKS: Record<string, { section: string; label: string }> = {
+  attendance_sheet: { section: 'attendance', label: '🔍 View QR check-in' },
+  evaluation_form: { section: 'evaluation', label: '🔍 View evaluation forms' },
+  information_sheet: { section: 'profile', label: '🔍 View my details' },
+}
+
+function DocumentRow({ trainingHistoryId, doc, digital }: { trainingHistoryId: number; doc: DocumentStatusEntry; digital: boolean }) {
   const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
@@ -99,7 +116,20 @@ function DocumentRow({ trainingHistoryId, doc }: { trainingHistoryId: number; do
         </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        {isTestable && (
+        {RECORD_LINKS[doc.code] && (
+          <Link to={`/trainee/training-history/${trainingHistoryId}/record#${RECORD_LINKS[doc.code].section}`}>
+            <Button size="sm" variant="secondary">{RECORD_LINKS[doc.code].label}</Button>
+          </Link>
+        )}
+        {doc.code === 're_entry_plan' && (doc.answers || doc.review_status !== 'approved') && (
+          <Link to={`/trainee/training-history/${trainingHistoryId}/re-entry-plan`}>
+            <Button size="sm" variant={doc.answers ? 'secondary' : 'primary'}>
+              {doc.answers ? '🔍 View my plan' : 'Fill in online'}
+            </Button>
+          </Link>
+        )}
+        {/* Digital-only: a training with no online test has nothing to take. */}
+        {isTestable && !(digital && !doc.test_taken && doc.review_status === 'approved') && (
           <Link to={`/trainee/training-history/${trainingHistoryId}/tests/${doc.code}`}>
             <Button size="sm" variant={doc.test_taken ? 'secondary' : 'primary'}>
               {doc.test_taken ? '🔍 View result' : 'Take Test'}
@@ -111,8 +141,8 @@ function DocumentRow({ trainingHistoryId, doc }: { trainingHistoryId: number; do
             View My Upload
           </Button>
         )}
-        {/* A test taken online is final — no photo upload to replace it. */}
-        {!(isTestable && doc.test_taken) && (
+        {/* A test taken online is final; a digital-only training takes no uploads at all. */}
+        {!digital && !(isTestable && doc.test_taken) && (
           <label className="cursor-pointer">
             <input ref={fileInputRef} type="file" accept=".jpg,.jpeg,.png,.pdf" className="hidden" onChange={handleFileChange} />
             <span className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
@@ -122,6 +152,7 @@ function DocumentRow({ trainingHistoryId, doc }: { trainingHistoryId: number; do
         )}
       </div>
       {uploadError && <p className="mt-1.5 text-xs text-red-600">{uploadError}</p>}
+
     </div>
   )
 }

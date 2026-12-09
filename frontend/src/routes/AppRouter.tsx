@@ -38,6 +38,9 @@ import MyActivityHistory from '../pages/trainee/MyActivityHistory'
 import TakeTest from '../pages/trainee/TakeTest'
 import EvaluationForm from '../pages/trainee/EvaluationForm'
 import TrainingEvaluationForm from '../pages/trainee/TrainingEvaluationForm'
+import TrainingRecord from '../pages/trainee/TrainingRecord'
+import ReEntryPlanForm from '../pages/trainee/ReEntryPlanForm'
+import ScanAttendance from '../pages/trainee/ScanAttendance'
 
 export default function AppRouter() {
   return (
@@ -112,6 +115,9 @@ export default function AppRouter() {
           <Route path="training-history/:trainingHistoryId/tests/:type" element={<TakeTest />} />
           <Route path="training-history/:trainingHistoryId/evaluation" element={<EvaluationForm />} />
           <Route path="training-history/:trainingHistoryId/forms/:form" element={<TrainingEvaluationForm />} />
+          <Route path="training-history/:trainingHistoryId/record" element={<TrainingRecord />} />
+          <Route path="training-history/:trainingHistoryId/re-entry-plan" element={<ReEntryPlanForm />} />
+          <Route path="scan" element={<ScanAttendance />} />
           <Route path="upcoming-training" element={<UpcomingTraining />} />
           <Route path="activity-history" element={<MyActivityHistory />} />
           <Route path="help" element={<HelpCenter />} />

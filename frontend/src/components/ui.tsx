@@ -10,8 +10,8 @@ import type {
   TextareaHTMLAttributes,
 } from 'react'
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={clsx('rounded-xl border border-slate-200 bg-white shadow-sm', className)}>{children}</div>
+export function Card({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
+  return <div id={id} className={clsx('rounded-xl border border-slate-200 bg-white shadow-sm', className)}>{children}</div>
 }
 
 export function CardHeader({ title, subtitle, action }: { title: ReactNode; subtitle?: string; action?: ReactNode }) {

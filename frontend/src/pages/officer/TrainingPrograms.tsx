@@ -24,6 +24,7 @@ const emptyForm: TrainingProgramPayload = {
   topics: [],
   // A typical training: the RP and the Overall evaluation. The officer adjusts the checklist.
   required_evaluations: ['rp_evaluation', 'overall_evaluation'],
+  digital_documents: false,
   chain_levels: ['Production'],
   venue: '',
   start_date: '',
@@ -120,6 +121,7 @@ export default function TrainingPrograms() {
       resource_persons: p.resource_persons?.length ? p.resource_persons : [''],
       topics: p.topics ?? [],
       required_evaluations: p.required_evaluations ?? ['rp_evaluation'],
+      digital_documents: !!p.digital_documents,
       chain_levels: p.chain_levels.slice(0, 1),
       training_course_id: p.training_course_id ?? null,
       venue: p.venue ?? '',
@@ -256,6 +258,7 @@ export default function TrainingPrograms() {
                                   {(p.registration_count ?? 0) > 0 && <Badge tone="green">{p.registration_count} joined</Badge>}
                                   {p.is_posted && <Badge tone="slate">Posted</Badge>}
                                   {!p.tmis_code && p.status !== 'cancelled' && <Badge tone="amber">TMIS code needed</Badge>}
+                                  {p.digital_documents && <Badge tone="green">Digital documents</Badge>}
                                 </div>
                                 {/* Phones: the hidden columns and the actions, under the name. */}
                                 <p className="mt-1.5 text-xs text-slate-500 md:hidden">
@@ -341,6 +344,21 @@ export default function TrainingPrograms() {
               onChange={(required_evaluations) => setForm({ ...form, required_evaluations })}
             />
           </Field>
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 px-3 py-3 hover:bg-slate-50">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+              checked={!!form.digital_documents}
+              onChange={(e) => setForm({ ...form, digital_documents: e.target.checked })}
+            />
+            <span>
+              <span className="block text-sm font-medium text-slate-800">Digital documents only</span>
+              <span className="block text-xs text-slate-500">
+                Participants complete every document in the app and can't upload files: attendance by QR, pre-/post-tests and
+                evaluation forms online, the Information Form from their profile, and the Re-Entry Plan as an online form.
+              </span>
+            </span>
+          </label>
           <CourseFields
             key={editing?.id ?? `new-${modalOpen}`}
             courseId={form.training_course_id ?? null}

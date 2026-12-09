@@ -1,7 +1,14 @@
 import { apiClient } from './client'
-import type { DocumentComplianceSummary, ReviewStatus, TrainingComplianceEntry } from '../types'
+import type { DocumentComplianceSummary, ReEntryPlan, ReviewStatus, TrainingComplianceEntry, TrainingRecord } from '../types'
 
 export const documentsApi = {
+  /** Trainee: the QR check-in, evaluation forms, profile and Re-Entry Plan for one training. */
+  myRecord: (trainingHistoryId: number) =>
+    apiClient.get<{ data: TrainingRecord }>(`/trainee/me/training-history/${trainingHistoryId}/record`).then((r) => r.data.data),
+  myReEntryPlan: (trainingHistoryId: number) =>
+    apiClient.get<{ data: ReEntryPlan }>(`/trainee/me/training-history/${trainingHistoryId}/re-entry-plan`).then((r) => r.data.data),
+  submitReEntryPlan: (trainingHistoryId: number, answers: Record<string, string>) =>
+    apiClient.post<{ data: ReEntryPlan }>(`/trainee/me/training-history/${trainingHistoryId}/re-entry-plan`, { answers }).then((r) => r.data.data),
   forTrainee: (traineeId: number) =>
     apiClient.get<DocumentComplianceSummary>(`/trainees/${traineeId}/documents`).then((r) => r.data),
   forTrainingHistory: (trainingHistoryId: number) =>

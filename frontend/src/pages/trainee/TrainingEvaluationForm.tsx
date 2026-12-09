@@ -67,11 +67,17 @@ export default function TrainingEvaluationForm() {
     return (
       <div className="space-y-6">
         {header}
-        <Card className="p-6 text-center">
+        <Card className="p-5 text-center">
           <p className="text-base font-semibold text-brand-700">You've already submitted this form. Salamat!</p>
           <p className="mt-1 text-sm text-slate-500">Submitted {new Date(existing.submitted_at).toLocaleString()}.</p>
-          <Link to="/trainee/training-history" className="mt-4 inline-block text-sm font-medium text-brand-700 underline">Back to my training history</Link>
         </Card>
+        <Card>
+          <CardHeader title="Your answers" />
+          <div className="divide-y divide-slate-100">
+            {def.fields.map((field) => <SubmittedAnswer key={field.key} field={field} value={existing.answers[field.key]} />)}
+          </div>
+        </Card>
+        <Link to="/trainee/training-history" className="inline-block text-sm font-medium text-brand-700 underline">Back to my training history</Link>
       </div>
     )
   }
@@ -203,5 +209,35 @@ function FieldCard({
       </div>
       {field.note && <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">{field.note}</p>}
     </Card>
+  )
+}
+
+/** One answer of a submitted form, read-only. */
+function SubmittedAnswer({ field, value }: { field: EvaluationField; value: unknown }) {
+  if (field.type === 'likert') {
+    const ratings = (value as Ratings | undefined) ?? {}
+    return (
+      <div className="px-5 py-3 text-sm">
+        <p className="font-medium text-slate-800">{field.label}</p>
+        <ul className="mt-2 space-y-1">
+          {Object.entries(field.items).map(([key, label]) => {
+            const r = ratings[key]
+            return (
+              <li key={key} className="flex items-start justify-between gap-3">
+                <span className="text-slate-600">{label}</span>
+                <span className="shrink-0 font-medium text-slate-800">{r == null ? 'N/A' : `${r} – ${field.scale[String(r)] ?? ''}`}</span>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    )
+  }
+  const text = typeof value === 'string' ? value : value == null ? '' : String(value)
+  return (
+    <div className="px-5 py-3 text-sm">
+      <p className="font-medium text-slate-800">{field.label}</p>
+      <p className={clsx('mt-1 whitespace-pre-line', text ? 'text-slate-700' : 'text-slate-400')}>{text || 'No answer'}</p>
+    </div>
   )
 }

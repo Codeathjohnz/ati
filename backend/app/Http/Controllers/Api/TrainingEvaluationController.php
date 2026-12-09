@@ -68,6 +68,7 @@ class TrainingEvaluationController extends Controller
             'form' => $form,
             'answers' => EvaluationForms::clean($form, $validated['answers']),
         ]);
+        app(\App\Services\DigitalDocumentService::class)->sync($trainingHistory->fresh());
 
         return response()->json(['data' => [
             'form' => $evaluation->form,

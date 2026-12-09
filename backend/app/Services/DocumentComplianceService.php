@@ -31,6 +31,9 @@ class DocumentComplianceService
      */
     public function evaluateForTrainingHistory(TrainingHistory $history): array
     {
+        // Bring the documents the system itself recorded (QR check-in, online forms) up to date first.
+        app(DigitalDocumentService::class)->sync($history);
+
         $requiredDocuments = RequiredDocument::query()
             ->where('is_active', true)
             ->orderBy('sort_order')
@@ -64,6 +67,8 @@ class DocumentComplianceService
                 'attachment_name' => $submission?->attachment_original_name,
                 // Taken online (one attempt only) — the trainee can review it, not retake it.
                 'test_taken' => in_array($doc->code, $takenOnline, true),
+                // A Re-Entry Plan filled in online.
+                'answers' => $submission?->answers,
             ];
         })->values();
 
@@ -79,6 +84,7 @@ class DocumentComplianceService
             'training_history_id' => $history->id,
             'training_program_id' => $history->training_program_id,
             'chain_levels' => $history->trainingProgram?->chain_levels,
+            'digital_documents' => (bool) $history->trainingProgram?->digital_documents,
             'documents' => $documents->all(),
             'overall_status' => $overallStatus,
         ];
