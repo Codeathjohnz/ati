@@ -360,7 +360,7 @@ class RpRankingService
     }
 
     /** "Mr. Melanio M. Catayas, Jr." → "melanio catayas jr" (titles and middle initials dropped). */
-    private function normalizeName(?string $name): string
+    public function normalizeName(?string $name): string
     {
         if (! $name || str_starts_with(trim($name), '#')) {
             return '';

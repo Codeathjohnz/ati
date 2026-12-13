@@ -22,6 +22,7 @@ export default function RoleRedirect() {
     admin: '/admin',
     project_officer: '/officer',
     trainee: '/trainee',
+    resource_person: '/resource-person',
   }
 
   return <Navigate to={destinations[user.role] ?? '/login'} replace />

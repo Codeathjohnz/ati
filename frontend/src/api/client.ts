@@ -60,3 +60,14 @@ export function extractErrorMessage(error: unknown, fallback = 'Something went w
   }
   return fallback
 }
+
+/** Every validation error from a 422 response, keyed by field (first message per field). */
+export function fieldErrors(error: unknown): Record<string, string> {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as ApiErrorShape | undefined
+    if (data?.errors) {
+      return Object.fromEntries(Object.entries(data.errors).map(([k, v]) => [k, v?.[0] ?? '']))
+    }
+  }
+  return {}
+}

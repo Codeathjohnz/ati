@@ -33,10 +33,10 @@ use App\Http\Controllers\Api\TrainingRegistrationController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::post('auth/login', [AuthController::class, 'login']);
-    Route::post('auth/google', [AuthController::class, 'google']);
-    Route::post('auth/forgot-password', [PasswordResetController::class, 'forgot']);
-    Route::post('auth/reset-password', [PasswordResetController::class, 'reset']);
+    Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:auth');
+    Route::post('auth/google', [AuthController::class, 'google'])->middleware('throttle:auth');
+    Route::post('auth/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:auth');
+    Route::post('auth/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:auth');
 
     // Public — what scanning a certificate's QR code (or visiting its
     // verification link directly) lands on. No auth, by design: anyone
@@ -81,6 +81,7 @@ Route::prefix('v1')->group(function () {
             Route::put('settings', [SettingController::class, 'update']);
             Route::get('audit-logs', [AuditLogController::class, 'index']);
             Route::get('storage', [StorageMonitorController::class, 'index']);
+            Route::get('resource-person-names', [\App\Http\Controllers\Api\ResourcePersonPortalController::class, 'names']);
             Route::get('rp-rankings', [RpRankingController::class, 'index']);
             Route::get('rp-rankings/{key}', [RpRankingController::class, 'show']);
             // RP evaluation reports in ATI's own export layout (Excel / print).
@@ -140,6 +141,13 @@ Route::prefix('v1')->group(function () {
             Route::get('trainees/{trainee}/confirmations', [TrainingConfirmationController::class, 'forTrainee']);
             Route::post('confirmations/{confirmation}/respond', [TrainingConfirmationController::class, 'respond']);
 
+            Route::get('compliance-tracker', [\App\Http\Controllers\Api\ComplianceTrackerController::class, 'index']);
+            // Per-training monitoring: participants' attendance, tests, evaluations, documents and status.
+            Route::get('training-programs/{trainingProgram}/monitoring', [\App\Http\Controllers\Api\ProgramMonitoringController::class, 'show']);
+            Route::post('training-programs/{trainingProgram}/participants', [\App\Http\Controllers\Api\ProgramMonitoringController::class, 'addParticipant']);
+            Route::patch('training-programs/{trainingProgram}/participants/{registration}', [\App\Http\Controllers\Api\ProgramMonitoringController::class, 'updateParticipant']);
+            Route::delete('training-programs/{trainingProgram}/participants/{registration}', [\App\Http\Controllers\Api\ProgramMonitoringController::class, 'removeParticipant']);
+            Route::post('training-programs/{trainingProgram}/sessions/close', [\App\Http\Controllers\Api\ProgramMonitoringController::class, 'closeSession']);
             Route::get('training-programs/{trainingProgram}/registrations', [TrainingRegistrationController::class, 'forTrainingProgram']);
             Route::get('training-programs/{trainingProgram}/attendance-qr', [AttendanceController::class, 'generateQr']);
             Route::get('training-programs/{trainingProgram}/registration-qr', [JoinController::class, 'generateQr']);
@@ -159,6 +167,12 @@ Route::prefix('v1')->group(function () {
         });
 
         // Trainee Module: self-service only, scoped server-side to the caller's own profile
+        // Resource Person accounts: their trainings, participants and ratings.
+        Route::middleware('role:resource_person')->prefix('resource-person')->group(function () {
+            Route::get('me', [\App\Http\Controllers\Api\ResourcePersonPortalController::class, 'me']);
+            Route::get('trainings/{trainingProgram}', [\App\Http\Controllers\Api\ResourcePersonPortalController::class, 'training']);
+        });
+
         Route::middleware('role:trainee')->prefix('trainee')->group(function () {
             Route::get('me', [TraineeSelfController::class, 'profile']);
             Route::get('me/documents', [TraineeSelfController::class, 'documentCompliance']);

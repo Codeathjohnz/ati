@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { usersApi, type UserPayload } from '../../api/users'
-import { extractErrorMessage } from '../../api/client'
+import { extractErrorMessage, fieldErrors } from '../../api/client'
+import { monitoringApi } from '../../api/monitoring'
 import { useAuth } from '../../context/AuthContext'
 import type { Role, User } from '../../types'
 import {
@@ -22,7 +23,10 @@ const roleLabels: Record<Role, string> = {
   admin: 'Administrator',
   project_officer: 'Project Officer',
   trainee: 'Trainee',
+  resource_person: 'Resource Person',
 }
+
+const FIELD_LABELS: Record<string, string> = { name: 'Full Name', username: 'Username', email: 'Email', role: 'Role', password: 'Password' }
 
 const emptyForm: UserPayload = { name: '', username: '', email: '', role: 'project_officer', password: '' }
 
@@ -35,6 +39,8 @@ export default function AdminUsers() {
   const [editing, setEditing] = useState<User | null>(null)
   const [form, setForm] = useState<UserPayload>(emptyForm)
   const [formError, setFormError] = useState<string | null>(null)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [notice, setNotice] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<User | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const { user: currentUser } = useAuth()
@@ -44,22 +50,32 @@ export default function AdminUsers() {
     queryFn: () => usersApi.list({ page, role: (roleFilter || undefined) as Role | undefined, q: q || undefined }),
   })
 
+  const { data: rpNames } = useQuery({ queryKey: ['resource-person-names'], queryFn: monitoringApi.rpNames, enabled: modalOpen && form.role === 'resource_person' })
+
+  const showErrors = (err: unknown) => {
+    const byField = fieldErrors(err)
+    setErrors(byField)
+    setFormError(Object.keys(byField).length ? null : extractErrorMessage(err, 'The account could not be saved. Please try again.'))
+  }
+
   const createMutation = useMutation({
     mutationFn: usersApi.create,
-    onSuccess: () => {
+    onSuccess: (_d, vars) => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+      setNotice(`${roleLabels[vars.role]} account for ${vars.name} was created. They can sign in with the username "${vars.username}".`)
       closeModal()
     },
-    onError: (err) => setFormError(extractErrorMessage(err)),
+    onError: showErrors,
   })
 
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: Partial<UserPayload> }) => usersApi.update(id, payload),
-    onSuccess: () => {
+    onSuccess: (_d, vars) => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+      setNotice(`Changes to ${vars.payload.name ?? 'the account'} were saved.`)
       closeModal()
     },
-    onError: (err) => setFormError(extractErrorMessage(err)),
+    onError: showErrors,
   })
 
   const toggleActiveMutation = useMutation({
@@ -85,6 +101,7 @@ export default function AdminUsers() {
     setEditing(null)
     setForm(emptyForm)
     setFormError(null)
+    setErrors({})
     setModalOpen(true)
   }
 
@@ -92,6 +109,7 @@ export default function AdminUsers() {
     setEditing(u)
     setForm({ name: u.name, username: u.username, email: u.email, role: u.role, password: '' })
     setFormError(null)
+    setErrors({})
     setModalOpen(true)
   }
 
@@ -101,6 +119,19 @@ export default function AdminUsers() {
 
   function handleSubmit() {
     setFormError(null)
+    setNotice(null)
+    // Catch the common mistakes before sending, with the same plain messages.
+    const local: Record<string, string> = {}
+    if (!form.name.trim()) local.name = form.role === 'resource_person' ? 'Choose or type the Resource Person\'s name.' : 'Enter the person\'s full name.'
+    if (!form.username.trim()) local.username = 'Enter a username — this is what they type to sign in.'
+    else if (/\s/.test(form.username)) local.username = 'The username cannot contain spaces (example: juan.delacruz).'
+    if (!form.email.trim()) local.email = 'Enter an email address — password-reset links are sent there.'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) local.email = `"${form.email}" is not a valid email address (example: name@gmail.com).`
+    if (!editing && !form.password) local.password = 'Enter a password for the new account.'
+    else if (form.password && form.password.length < 8) local.password = 'The password must be at least 8 characters long.'
+    setErrors(local)
+    if (Object.keys(local).length) return
+
     if (editing) {
       const payload: Partial<UserPayload> = { ...form }
       if (!payload.password) delete payload.password
@@ -115,7 +146,7 @@ export default function AdminUsers() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">User Accounts</h1>
-          <p className="text-sm text-slate-500">Manage Project Officer and Trainee login accounts.</p>
+          <p className="text-sm text-slate-500">Manage Administrator, Project Officer, Resource Person and Trainee login accounts.</p>
         </div>
         <Button onClick={openCreate}>+ New Account</Button>
       </div>
@@ -128,8 +159,10 @@ export default function AdminUsers() {
             <option value="admin">Administrator</option>
             <option value="project_officer">Project Officer</option>
             <option value="trainee">Trainee</option>
+            <option value="resource_person">Resource Person</option>
           </Select>
         </div>
+        {notice && <p className="border-b border-green-100 bg-green-50 px-5 py-2.5 text-sm text-green-800">✓ {notice}</p>}
 
         {isLoading && <LoadingBlock />}
         {error && <div className="p-5"><ErrorBlock message={extractErrorMessage(error)} /></div>}
@@ -225,29 +258,45 @@ export default function AdminUsers() {
       <Modal open={modalOpen} onClose={closeModal} title={editing ? 'Edit Account' : 'New Account'}>
         <div className="space-y-4">
           {formError && <ErrorBlock message={formError} />}
-          <Field label="Full Name">
-            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          </Field>
-          <Field label="Username">
-            <Input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
-          </Field>
-          <Field label="Email">
-            <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-          </Field>
+          {Object.keys(errors).length > 0 && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+              <p className="font-medium">The account was not saved. Please fix:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {Object.entries(errors).map(([k, v]) => <li key={k}><span className="font-medium">{FIELD_LABELS[k] ?? k}:</span> {v}</li>)}
+              </ul>
+            </div>
+          )}
           <Field label="Role">
             <Select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
               <option value="admin">Administrator</option>
               <option value="project_officer">Project Officer</option>
+              <option value="resource_person">Resource Person</option>
               <option value="trainee">Trainee</option>
             </Select>
           </Field>
-          <Field label={editing ? 'New Password (leave blank to keep current)' : 'Password'}>
+          <Field label={form.role === 'resource_person' ? 'Resource Person name (as written in the trainings)' : 'Full Name'} error={errors.name}>
+            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} list={form.role === 'resource_person' ? 'rp-names' : undefined} required />
+          </Field>
+          {form.role === 'resource_person' && (
+            <>
+              <datalist id="rp-names">{(rpNames ?? []).map((n) => <option key={n} value={n} />)}</datalist>
+              <p className="-mt-2 text-xs text-slate-500">Pick the name from the list so the account is linked to the trainings this Resource Person handled and to their evaluation ratings.</p>
+            </>
+          )}
+          <Field label="Username" error={errors.username}>
+            <Input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} placeholder="e.g. juan.delacruz" required />
+          </Field>
+          <Field label="Email" error={errors.email}>
+            <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+          </Field>
+          <Field label={editing ? 'New Password (leave blank to keep current)' : 'Password'} error={errors.password}>
             <PasswordInput
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               required={!editing}
             />
           </Field>
+          <p className="-mt-2 text-xs text-slate-500">At least 8 characters. Usernames and emails must not be used by another account.</p>
           <Button
             className="w-full"
             onClick={handleSubmit}

@@ -90,7 +90,7 @@ class TrainingRegistrationController extends Controller
 
         $registration = TrainingRegistration::firstOrCreate(
             ['trainee_id' => $trainee->id, 'training_program_id' => $trainingProgram->id],
-            ['registered_at' => now()]
+            ['registered_at' => now(), 'status' => $trainingProgram->newRegistrationStatus()]
         );
 
         TrainingConfirmation::updateOrCreate(

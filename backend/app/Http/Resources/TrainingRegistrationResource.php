@@ -14,6 +14,7 @@ class TrainingRegistrationResource extends JsonResource
             'trainee_id' => $this->trainee_id,
             'training_program_id' => $this->training_program_id,
             'registered_at' => $this->registered_at?->toIso8601String(),
+            'status' => $this->status ?? 'selected',
             'training_program' => new TrainingProgramResource($this->whenLoaded('trainingProgram')),
             'trainee' => new TraineeProfileResource($this->whenLoaded('trainee')),
         ];

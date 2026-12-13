@@ -17,6 +17,7 @@ const roleLabels: Record<string, string> = {
   admin: 'Administrator',
   project_officer: 'Project Officer',
   trainee: 'Trainee',
+  resource_person: 'Resource Person',
 }
 
 /**
@@ -36,6 +37,12 @@ const roleThemes: Record<string, { stripe: string; active: string; pill: string;
     active: 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200',
     pill: 'bg-blue-100 text-blue-800',
     avatar: 'bg-blue-600 text-white',
+  },
+  resource_person: {
+    stripe: 'bg-amber-500',
+    active: 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200',
+    pill: 'bg-amber-100 text-amber-800',
+    avatar: 'bg-amber-500 text-white',
   },
   admin: {
     stripe: 'bg-violet-600',

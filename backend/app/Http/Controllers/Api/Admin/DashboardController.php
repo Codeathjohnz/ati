@@ -130,6 +130,7 @@ class DashboardController extends Controller
             ->values();
 
         return response()->json([
+            'training_progress' => $this->trainingProgress(),
             'total_trainees' => $totalTrainees,
             'total_training_programs' => $totalPrograms,
             'total_attendances' => $totalAttendances,
@@ -148,5 +149,42 @@ class DashboardController extends Controller
             'trainees_by_province' => $traineesByProvince,
             'province_completion_ranking' => $provinceCompletionRanking,
         ]);
+    }
+
+    /**
+     * Analytics on the portal's own attendance records (imported paper-era
+     * records excluded): how many participants Finished vs are Incomplete,
+     * document compliance per record, and attendance hours / absences.
+     */
+    private function trainingProgress(): array
+    {
+        return \Illuminate\Support\Facades\Cache::remember('dashboard.training_progress', now()->addMinutes(5), function () {
+            $progress = app(\App\Services\TrainingProgressService::class);
+            $rows = TrainingProgram::query()
+                ->whereHas('trainingHistory', fn ($q) => $q->where('is_historical', false)
+                    ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '<>', 'rp_evaluation_dataset')))
+                ->get()
+                ->flatMap(fn ($p) => $progress->forProgram($p))
+                ->where('imported', false)
+                ->values();
+            $tracked = $rows->filter(fn ($r) => $r['attendance']['tracked']);
+            $missingReasons = $rows->flatMap(fn ($r) => collect($r['missing'])->map(fn ($m) => trim(strtok($m, ':')) === 'Attendance' ? 'Attendance hours' : (str_starts_with($m, 'Documents') ? 'Documents not approved' : $m)))
+                ->map(fn ($m) => preg_replace('/^(.*) not (taken|submitted)$/', '$1 not $2', $m))
+                ->countBy()->sortDesc()->take(6)->map(fn ($n, $k) => ['label' => $k, 'total' => $n])->values();
+
+            return [
+                'records' => $rows->count(),
+                'finished' => $rows->where('status', 'Finished')->count(),
+                'incomplete' => $rows->where('status', 'Incomplete')->count(),
+                'documents_passed' => $rows->where('documents.status', 'Passed')->count(),
+                'documents_incomplete' => $rows->where('documents.status', '!=', 'Passed')->count(),
+                'attendance_tracked' => $tracked->count(),
+                'average_hours' => $tracked->isEmpty() ? null : round($tracked->avg('attendance.hours_attended'), 1),
+                'total_absences' => $tracked->sum('attendance.absences'),
+                'missing_time_out' => $tracked->sum('attendance.missing_time_out'),
+                'attendance_complete' => $tracked->filter(fn ($r) => $r['attendance']['complete'])->count(),
+                'top_missing' => $missingReasons,
+            ];
+        });
     }
 }

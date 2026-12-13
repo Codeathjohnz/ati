@@ -131,7 +131,7 @@ class JoinController extends Controller
 
             TrainingRegistration::firstOrCreate(
                 ['trainee_id' => $trainee->id, 'training_program_id' => $program->id],
-                ['registered_at' => now()]
+                ['registered_at' => now(), 'status' => $program->newRegistrationStatus()]
             );
 
             return [$user, $trainee];
@@ -158,7 +158,7 @@ class JoinController extends Controller
 
         $registration = TrainingRegistration::firstOrCreate(
             ['trainee_id' => $trainee->id, 'training_program_id' => $program->id],
-            ['registered_at' => now()]
+            ['registered_at' => now(), 'status' => $program->newRegistrationStatus()]
         );
 
         if ($registration->wasRecentlyCreated) {

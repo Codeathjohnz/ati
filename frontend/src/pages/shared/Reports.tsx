@@ -27,7 +27,7 @@ const REPORTS: ReportDef[] = [
   {
     key: 'attendance',
     title: 'Training Attendance',
-    description: 'Every attendance record — trainee, training, commodity, chain level and date.',
+    description: 'Every attendance record — trainee, training, commodity, chain level, date, sessions, hours and absences.',
     icon: '🗓️',
     tint: 'from-sky-500 to-blue-600',
     previewCols: [0, 4, 7],

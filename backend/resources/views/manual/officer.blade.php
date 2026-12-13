@@ -109,7 +109,7 @@
     </ol>
 
     <h2>4. Recording Training Attendance</h2>
-    <p>Attendance is recorded only through the training's <b>Attendance QR</b> code — there is no manual entry and no paper attendance sheet to queue for. On training day, open the program and click <b>Attendance QR</b>; participants scan it with their own phone camera and their attendance is recorded instantly. Each trainee's <b>Training History</b> tab then lists the trainings they attended, with the chain level and date — this is what drives their document compliance and competency gap tracking.</p>
+    <p>Attendance is recorded only through the training's <b>Attendance QR</b> code — there is no manual entry and no paper attendance sheet to queue for. On training day, open the program and click <b>Attendance QR</b>; participants scan it with their own phone camera — once when they arrive (time in) and again when they leave (time out), in the morning and in the afternoon (see section 11). Each trainee's <b>Training History</b> tab then lists the trainings they attended, with the chain level and date — this is what drives their document compliance and competency gap tracking.</p>
 
     <div class="mock-screen" style="height: 100px;">
         <div style="position: absolute; top: 14px; left: 14px; width: 420px;">
@@ -162,7 +162,7 @@
     </ol>
 
     <h2>7. Registrants &amp; QR Attendance</h2>
-    <p>Each posted program shows a registrant count on the Training Programs list — click it to see who signed up. Click <b>Attendance QR</b> to generate a scannable code for check-in day; trainees scan it with their own phone camera to record their attendance automatically, no extra app needed.</p>
+    <p>Each posted program shows a registrant count on the Training Programs list — click it to see who signed up. Click <b>Attendance QR</b> to generate a scannable code for check-in day; trainees scan it with their own phone camera to record their time in and time out, no extra app needed. Click <b>Monitor</b> to follow every participant (section 12).</p>
 
     <h2>8. Competency Gaps &amp; Issuing Certificates</h2>
     <p>The <b>Competency Gaps</b> tab on a trainee's profile still shows chain-level progress, but certificates are no longer gated by it. A certificate becomes available per training, once a trainee has registered, attended, passed its tests (if any were published), and submitted its evaluation — click the Certificate button next to that training on their Training History tab.</p>
@@ -199,4 +199,6 @@
         <li><b>1</b> Opens a print-ready PDF in a new tab.</li>
         <li><b>2</b> Downloads the raw data as a spreadsheet-friendly CSV file.</li>
     </ol>
+
+    @include('manual._monitoring', ['n' => 11])
 </div>

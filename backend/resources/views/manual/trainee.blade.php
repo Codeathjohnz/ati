@@ -145,7 +145,8 @@
     </ol>
 
     <h2>6. Scanning the Attendance QR Code</h2>
-    <p>On training day, your Project Officer displays a QR code. Scan it with your phone's own camera — no app needed — and it opens a page that records your attendance automatically once you're signed in.</p>
+    <p>On training day, your Project Officer displays a QR code. Scan it with your phone's own camera (or the <b>Scan Attendance QR</b> page) — no app needed — and it records your attendance once you're signed in.</p>
+    <p>Scan <b>twice per session</b>: when you <b>arrive</b> (time in) and when you <b>leave</b> (time out) — in the morning and again in the afternoon. Your hours are counted from time in to time out, so a session without a time out does not count. Your training record shows your sessions, hours, absences, and whether the training is <b>Finished</b> or what is still missing.</p>
 
     <h2>7. Submitting the Resource Person Evaluation</h2>
     <p>After attending, click <b>Evaluate</b> next to that training on your Training History page to rate the topics covered and the resource person who delivered them. This is one of the steps needed before that training's certificate becomes available.</p>

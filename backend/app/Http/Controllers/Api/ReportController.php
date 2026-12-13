@@ -168,22 +168,32 @@ class ReportController extends Controller
 
     private function attendanceData(Request $request): array
     {
-        $query = TrainingHistory::with(['trainee', 'trainingProgram.trainingCourse.commodity'])
+        $query = TrainingHistory::with(['trainee', 'trainingProgram.trainingCourse.commodity', 'attendanceLogs'])
             ->whereHas('trainee', fn ($q) => $this->applyTraineeFilters($q, $request));
         $rows = $this->applyTrainingFilters($query, $request)->orderByDesc('date_attended')->get();
+        $progress = app(\App\Services\TrainingProgressService::class);
 
         return [
-            ['Trainee', 'Sex', 'Province', 'City/Municipality', 'Training Program', 'Commodity', 'Chain Level', 'Date Attended'],
-            $rows->map(fn (TrainingHistory $h) => [
-                $h->trainee?->full_name,
-                $h->trainee?->sex,
-                $h->trainee?->province,
-                $h->trainee?->city_municipality,
-                $h->trainingProgram?->name,
-                $h->trainingProgram?->trainingCourse?->commodity?->name ?? '—',
-                implode(', ', $h->chain_levels ?? []),
-                optional($h->date_attended)->toDateString(),
-            ])->all(),
+            ['Trainee', 'Sex', 'Province', 'City/Municipality', 'Training Program', 'Commodity', 'Chain Level', 'Date Attended', 'Sessions Attended', 'Hours (attended / required)', 'Absences'],
+            $rows->map(function (TrainingHistory $h) use ($progress) {
+                // Morning / afternoon session attendance; imported and single check-in records have no session log.
+                $a = $h->trainingProgram ? $progress->attendance($h, $h->trainingProgram) : null;
+                $tracked = $a && $a['tracked'];
+
+                return [
+                    $h->trainee?->full_name,
+                    $h->trainee?->sex,
+                    $h->trainee?->province,
+                    $h->trainee?->city_municipality,
+                    $h->trainingProgram?->name,
+                    $h->trainingProgram?->trainingCourse?->commodity?->name ?? '—',
+                    implode(', ', $h->chain_levels ?? []),
+                    optional($h->date_attended)->toDateString(),
+                    $tracked ? $a['sessions_attended'].' of '.$a['sessions_scheduled'] : 'Not tracked',
+                    $tracked ? $a['hours_attended'].' / '.$a['hours_required'] : '—',
+                    $tracked ? $a['absences'] : '—',
+                ];
+            })->all(),
         ];
     }
 

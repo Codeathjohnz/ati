@@ -26,4 +26,22 @@ class UserUpdateRequest extends FormRequest
             'is_active' => ['boolean'],
         ];
     }
+
+    /** Plain-language messages, shown next to the field they belong to. */
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'Enter the person\'s full name.',
+            'username.required' => 'Enter a username — this is what they type to sign in.',
+            'username.unique' => 'The username ":input" is already used by another account. Choose a different one.',
+            'username.max' => 'The username can be at most 50 characters.',
+            'email.required' => 'Enter an email address — password-reset links are sent there.',
+            'email.email' => '":input" is not a valid email address (example: name@gmail.com).',
+            'email.unique' => 'The email ":input" is already used by another account. Each account needs its own email.',
+            'role.required' => 'Choose the account type.',
+            'role.in' => 'Choose a valid account type.',
+            'password.required' => 'Enter a password for the new account.',
+            'password.min' => 'The password must be at least 8 characters long.',
+        ];
+    }
 }

@@ -42,6 +42,11 @@ import TrainingEvaluationForm from '../pages/trainee/TrainingEvaluationForm'
 import TrainingRecord from '../pages/trainee/TrainingRecord'
 import ReEntryPlanForm from '../pages/trainee/ReEntryPlanForm'
 import ScanAttendance from '../pages/trainee/ScanAttendance'
+import ResourcePersonLayout from './ResourcePersonLayout'
+import RpDashboard from '../pages/resource-person/RpDashboard'
+import RpTraining from '../pages/resource-person/RpTraining'
+import ProgramMonitoring from '../pages/officer/ProgramMonitoring'
+import ComplianceTracker from '../pages/officer/ComplianceTracker'
 
 export default function AppRouter() {
   return (
@@ -75,8 +80,23 @@ export default function AppRouter() {
           <Route path="rp-rankings" element={<RpRankings />} />
           <Route path="competency-standards" element={<CompetencyStandards />} />
           <Route path="training-programs" element={<TrainingPrograms />} />
+          <Route path="training-programs/:id" element={<ProgramMonitoring />} />
+          <Route path="compliance-tracker" element={<ComplianceTracker />} />
           <Route path="reports" element={<Reports />} />
           <Route path="help" element={<HelpCenter />} />
+        </Route>
+
+        {/* Resource Person Module */}
+        <Route
+          path="/resource-person"
+          element={
+            <RequireRole roles={['resource_person']}>
+              <ResourcePersonLayout />
+            </RequireRole>
+          }
+        >
+          <Route index element={<RpDashboard />} />
+          <Route path="trainings/:id" element={<RpTraining />} />
         </Route>
 
         {/* Project Officer Module */}
@@ -94,6 +114,8 @@ export default function AppRouter() {
           <Route path="trainees/:id" element={<TraineeDetail />} />
           <Route path="trainees/:id/edit" element={<TraineeForm />} />
           <Route path="training-programs" element={<TrainingPrograms />} />
+          <Route path="training-programs/:id" element={<ProgramMonitoring />} />
+          <Route path="compliance-tracker" element={<ComplianceTracker />} />
           <Route path="competency-gaps" element={<OfficerCompetencyGaps />} />
           <Route path="competency-standards" element={<CompetencyStandards />} />
           <Route path="upcoming-confirmations" element={<UpcomingConfirmations />} />

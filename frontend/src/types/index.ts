@@ -1,4 +1,5 @@
-export type Role = 'admin' | 'project_officer' | 'trainee'
+import type { AttendanceSummary } from '../api/monitoring'
+export type Role = 'admin' | 'project_officer' | 'trainee' | 'resource_person'
 
 export interface User {
   id: number
@@ -76,6 +77,14 @@ export interface TrainingProgram {
   digital_documents?: boolean
   chain_levels: ChainLevel[]
   venue: string | null
+  /** Most participants the training takes; later joiners go to the waiting list. Null = no limit. */
+  max_participants?: number | null
+  /** Length of one session (morning or afternoon), in hours. */
+  hours_per_session?: number
+  /** Hours a participant must attend to complete the training; null = the whole schedule. */
+  required_hours?: number | null
+  scheduled_hours?: number
+  session_count?: number
   training_course_id?: number | null
   training_course?: { id: number; name: string; chain_level: ChainLevel; is_required: boolean; commodity: string | null } | null
   poster_url?: string | null
@@ -94,6 +103,7 @@ export interface TrainingRegistration {
   trainee_id: number
   training_program_id: number
   registered_at: string
+  status?: 'selected' | 'waitlisted'
   training_program?: TrainingProgram
   trainee?: TraineeProfile
 }
@@ -163,7 +173,9 @@ export interface TrainingRecord {
   training_program_id: number
   training_program_name: string | null
   digital_documents: boolean
-  attendance: { date_attended: string | null; recorded_at: string | null; via_qr: boolean; venue: string | null }
+  attendance: { date_attended: string | null; recorded_at: string | null; via_qr: boolean; venue: string | null } & AttendanceSummary
+  /** Finished / Incomplete for this training, with what is still missing. */
+  progress?: { status: 'Finished' | 'Incomplete' | 'Not Tracked'; missing: string[] }
   evaluation_forms: EvaluationFormStatus[]
   profile: { field: string; label: string; value: string | null }[]
   profile_missing: string[]
@@ -375,6 +387,20 @@ export interface DashboardStats {
   competency_gap_coverage: Array<{ chain_level: ChainLevel; completed: number; gap: number }>
   attendance_trend: Array<{ month: string; total: number }>
   trainees_by_province: Record<string, number>
+  /** Portal attendance records: Finished vs Incomplete, compliance, hours and absences. */
+  training_progress?: {
+    records: number
+    finished: number
+    incomplete: number
+    documents_passed: number
+    documents_incomplete: number
+    attendance_tracked: number
+    average_hours: number | null
+    total_absences: number
+    missing_time_out: number
+    attendance_complete: number
+    top_missing: Array<{ label: string; total: number }>
+  }
   province_completion_ranking: Array<{
     province: string
     total_trainees: number

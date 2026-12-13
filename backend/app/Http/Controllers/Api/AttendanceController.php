@@ -7,6 +7,7 @@ use App\Http\Resources\TrainingHistoryResource;
 use App\Models\ActivityLog;
 use App\Models\TrainingHistory;
 use App\Models\TrainingProgram;
+use App\Models\TrainingRegistration;
 use App\Services\AttendanceService;
 use Endroid\QrCode\Builder\Builder;
 use Endroid\QrCode\Writer\PngWriter;
@@ -69,24 +70,55 @@ class AttendanceController extends Controller
         $trainee = $request->user()->traineeProfile;
         abort_unless($trainee, 404, 'No trainee profile linked to this account.');
 
-        $existing = TrainingHistory::where('trainee_id', $trainee->id)
+        $history = TrainingHistory::where('trainee_id', $trainee->id)
             ->where('training_program_id', $program->id)
             ->first();
 
-        if ($existing) {
-            return new TrainingHistoryResource($existing->load('trainingProgram'));
+        if (! $history) {
+            $this->ensureSeat($program, $trainee->id);
+
+            $history = $attendance->record($trainee, $program, now()->setTimezone(config('app.local_timezone'))->toDateString(), 'Recorded via QR code attendance.', $request->user()->id);
+
+            ActivityLog::record(
+                $request->user()->id,
+                'training_history.created',
+                'TraineeProfile',
+                $trainee->id,
+                "{$trainee->full_name} checked in via QR code for \"{$program->name}\"."
+            );
         }
 
-        $history = $attendance->record($trainee, $program, now()->toDateString(), 'Recorded via QR code attendance.', $request->user()->id);
+        $scan = $attendance->logScan($history);
+        $log = $scan['log'];
+        $period = $scan['period'] === 'am' ? 'morning' : 'afternoon';
+        $message = match ($scan['action']) {
+            'time_in' => "Time in recorded for the {$period} session.",
+            'time_out' => "Time out recorded for the {$period} session.",
+            default => "You already scanned for the {$period} session a moment ago — scan again when you leave to record your time out.",
+        };
 
-        ActivityLog::record(
-            $request->user()->id,
-            'training_history.created',
-            'TraineeProfile',
-            $trainee->id,
-            "{$trainee->full_name} checked in via QR code for \"{$program->name}\"."
-        );
+        return (new TrainingHistoryResource($history->load('trainingProgram')))->additional(['session' => [
+            'action' => $scan['action'],
+            'period' => $scan['period'],
+            'session_date' => $log->session_date->toDateString(),
+            'time_in' => $log->time_in->toIso8601String(),
+            'time_out' => $log->time_out?->toIso8601String(),
+            'message' => $message,
+        ]]);
+    }
 
-        return new TrainingHistoryResource($history->load('trainingProgram'));
+    /**
+     * A training with a participant limit admits the participants the officer
+     * selected; anyone else only while seats remain.
+     */
+    private function ensureSeat(TrainingProgram $program, int $traineeId): void
+    {
+        $registration = TrainingRegistration::where('training_program_id', $program->id)->where('trainee_id', $traineeId)->first();
+        if ($registration?->status === TrainingRegistration::STATUS_WAITLISTED) {
+            abort(422, 'You are on the waiting list for this training. Please wait for the Project Officer to select you.');
+        }
+        if (! $registration && $program->isFull()) {
+            abort(422, "This training is full ({$program->max_participants} participants). Please ask the Project Officer.");
+        }
     }
 }

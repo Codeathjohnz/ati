@@ -41,7 +41,10 @@ class TraineeRecordController extends Controller
                 'recorded_at' => $trainingHistory->created_at?->toIso8601String(),
                 'via_qr' => str_contains((string) $trainingHistory->remarks, 'QR'),
                 'venue' => $trainingHistory->trainingProgram?->venue,
+                // Morning / afternoon time in and out, hours and absences.
+                ...app(\App\Services\TrainingProgressService::class)->attendance($trainingHistory, $trainingHistory->trainingProgram),
             ],
+            'progress' => collect(app(\App\Services\TrainingProgressService::class)->forHistory($trainingHistory))->only(['status', 'missing', 'tests'])->all(),
             'evaluation_forms' => $trainingHistory->evaluationStatus(),
             'profile' => collect(DigitalDocumentService::PROFILE_FIELDS)->map(fn ($label, $field) => [
                 'field' => $field,

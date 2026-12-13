@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table->string('username')->unique()->after('name');
-            $table->enum('role', ['admin', 'project_officer', 'trainee'])->default('trainee')->after('email');
+            $table->enum('role', ['admin', 'project_officer', 'trainee', 'resource_person'])->default('trainee')->after('email');
             $table->boolean('is_active')->default(true)->after('role');
         });
     }

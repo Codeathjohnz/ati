@@ -16,7 +16,10 @@ class User extends Authenticatable
     public const ROLE_PROJECT_OFFICER = 'project_officer';
     public const ROLE_TRAINEE = 'trainee';
 
-    public const ROLES = [self::ROLE_ADMIN, self::ROLE_PROJECT_OFFICER, self::ROLE_TRAINEE];
+    /** A Resource Person (lecturer) — sees the trainings they handle and how participants rated them. */
+    public const ROLE_RESOURCE_PERSON = 'resource_person';
+
+    public const ROLES = [self::ROLE_ADMIN, self::ROLE_PROJECT_OFFICER, self::ROLE_TRAINEE, self::ROLE_RESOURCE_PERSON];
 
     protected $fillable = [
         'name',

@@ -14,7 +14,15 @@ class TrainingRegistration extends Model
         'trainee_id',
         'training_program_id',
         'registered_at',
+        'status',
+        'added_by',
     ];
+
+    /** In the training's list of participants. */
+    public const STATUS_SELECTED = 'selected';
+
+    /** Joined after the participant limit was reached; the officer may select them later. */
+    public const STATUS_WAITLISTED = 'waitlisted';
 
     protected $casts = [
         'registered_at' => 'datetime',

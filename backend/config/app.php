@@ -78,6 +78,13 @@ return [
     'timezone' => 'UTC',
 
     /*
+    | Local time of the training venues: decides a scan's session date and
+    | whether it falls in the morning or afternoon session. Timestamps are
+    | still stored in UTC.
+    */
+    'local_timezone' => env('LOCAL_TIMEZONE', 'Asia/Manila'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

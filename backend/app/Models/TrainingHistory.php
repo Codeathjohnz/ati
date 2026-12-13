@@ -52,6 +52,12 @@ class TrainingHistory extends Model
         return $this->hasMany(DocumentSubmission::class);
     }
 
+    /** Morning / afternoon time in and time out, one row per session attended. */
+    public function attendanceLogs(): HasMany
+    {
+        return $this->hasMany(AttendanceLog::class)->orderBy('session_date')->orderBy('period');
+    }
+
     /** The first RP evaluation (kept for older callers — a training with several RPs has one per RP). */
     public function rpEvaluation(): HasOne
     {

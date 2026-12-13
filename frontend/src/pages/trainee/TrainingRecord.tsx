@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { documentsApi } from '../../api/documents'
 import { extractErrorMessage } from '../../api/client'
 import { Badge, Button, Card, CardHeader, ErrorBlock, LoadingBlock, ReviewStatusBadge } from '../../components/ui'
+import { SessionList } from '../officer/ProgramMonitoring'
 
 /**
  * Trainee: everything the system recorded for one training — the QR
@@ -38,8 +39,30 @@ export default function TrainingRecord() {
         {data.digital_documents && <div className="mt-2"><Badge tone="green">All documents completed online</Badge></div>}
       </div>
 
+      {data.progress && data.progress.status !== 'Not Tracked' && (
+        <Card className={data.progress.status === 'Finished' ? 'border-green-200 bg-green-50' : 'border-amber-200 bg-amber-50'}>
+          <div className="px-5 py-4 text-sm">
+            <p className="font-semibold text-slate-900">
+              {data.progress.status === 'Finished' ? '✓ You have finished this training — every requirement is met.' : 'Training not finished yet — still to do:'}
+            </p>
+            {data.progress.missing.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-700">{data.progress.missing.map((m) => <li key={m}>{m}</li>)}</ul>}
+          </div>
+        </Card>
+      )}
+
       <Card id="attendance" className="scroll-mt-20">
-        <CardHeader title="Attendance (QR check-in)" action={<Badge tone="green">Recorded</Badge>} />
+        <CardHeader
+          title="Attendance (QR check-in)"
+          subtitle={data.attendance.tracked ? `${data.attendance.hours_attended} of ${data.attendance.hours_required} required hours · ${data.attendance.absences} absence(s)` : undefined}
+          action={data.attendance.tracked ? <Badge tone={data.attendance.complete ? 'green' : 'amber'}>{data.attendance.complete ? 'Hours complete' : 'Hours incomplete'}</Badge> : <Badge tone="green">Recorded</Badge>}
+        />
+        {data.attendance.tracked && (
+          <div className="border-b border-slate-100 px-5 py-3 text-sm">
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Morning / afternoon sessions</p>
+            <SessionList sessions={data.attendance.sessions} />
+            {data.attendance.missing_time_out > 0 && <p className="mt-2 text-xs text-amber-700">Remember to scan the QR again when you leave — sessions without a time out don't count hours.</p>}
+          </div>
+        )}
         <dl className="grid gap-3 px-5 py-4 text-sm sm:grid-cols-2">
           <Item label="Date attended" value={data.attendance.date_attended} />
           <Item label="Checked in at" value={data.attendance.recorded_at ? new Date(data.attendance.recorded_at).toLocaleString() : null} />

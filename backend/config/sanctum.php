@@ -46,7 +46,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Sign-in tokens expire after 24 hours (minutes); users sign in again after that.
+    'expiration' => env('SANCTUM_EXPIRATION', 1440),
 
     /*
     |--------------------------------------------------------------------------

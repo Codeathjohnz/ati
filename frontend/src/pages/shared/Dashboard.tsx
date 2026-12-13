@@ -66,6 +66,43 @@ export default function Dashboard({ title = 'Dashboard' }: { title?: string }) {
         />
       </div>
 
+      {data.training_progress && data.training_progress.records > 0 && (
+        <Card>
+          <CardHeader
+            title="Training Completion & Compliance Analytics"
+            subtitle="Portal attendance records: Finished = required hours attended, tests taken, evaluations submitted and every document approved."
+          />
+          <div className="grid grid-cols-1 gap-6 p-5 lg:grid-cols-3">
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-slate-700">Finished vs Incomplete</p>
+              <ProportionBar segments={[
+                { label: 'Finished', value: data.training_progress.finished, color: status.good },
+                { label: 'Incomplete', value: data.training_progress.incomplete, color: status.critical },
+              ]} />
+              <p className="pt-2 text-sm font-medium text-slate-700">Document compliance (per training attended)</p>
+              <ProportionBar segments={[
+                { label: 'Passed', value: data.training_progress.documents_passed, color: status.good },
+                { label: 'Incomplete', value: data.training_progress.documents_incomplete, color: status.warning },
+              ]} />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <Metric label="Average hours attended" value={data.training_progress.average_hours ?? '—'} />
+              <Metric label="Met required hours" value={`${data.training_progress.attendance_complete} / ${data.training_progress.attendance_tracked}`} />
+              <Metric label="Sessions absent" value={data.training_progress.total_absences} />
+              <Metric label="Sessions without time-out" value={data.training_progress.missing_time_out} />
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium text-slate-700">Most common reasons for Incomplete</p>
+              {data.training_progress.top_missing.length ? (
+                <CategoryBarList items={data.training_progress.top_missing.map((m) => ({ label: m.label, value: m.total, color: status.critical }))} />
+              ) : (
+                <p className="text-sm text-slate-400">Nothing missing — everyone finished.</p>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader
@@ -146,6 +183,15 @@ export default function Dashboard({ title = 'Dashboard' }: { title?: string }) {
           ))}
         </div>
       </Card>
+    </div>
+  )
+}
+
+function Metric({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-slate-200 px-3 py-2">
+      <p className="text-[11px] uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="text-lg font-semibold tabular-nums text-slate-900">{value}</p>
     </div>
   )
 }

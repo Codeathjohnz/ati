@@ -24,6 +24,9 @@ export interface TrainingProgramPayload {
   digital_documents?: boolean
   chain_levels: string[]
   venue?: string
+  max_participants?: number | null
+  hours_per_session?: number
+  required_hours?: number | null
   start_date: string
   end_date?: string
   status?: string

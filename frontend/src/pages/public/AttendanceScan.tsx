@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { attendanceApi } from '../../api/attendance'
+import { attendanceApi, type ScanSession } from '../../api/attendance'
 import { extractErrorMessage } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { Button } from '../../components/ui'
@@ -13,6 +13,7 @@ export default function AttendanceScan() {
   const [status, setStatus] = useState<'idle' | 'working' | 'done' | 'error'>('idle')
   const [message, setMessage] = useState<string | null>(null)
   const [programName, setProgramName] = useState<string | null>(null)
+  const [session, setSession] = useState<ScanSession | null>(null)
 
   useEffect(() => {
     if (isLoading || !isAuthenticated || user?.role !== 'trainee' || !token || status !== 'idle') return
@@ -22,6 +23,7 @@ export default function AttendanceScan() {
       .scan(token)
       .then((history) => {
         setProgramName(history.training_program?.name ?? null)
+        setSession(history.session ?? null)
         setStatus('done')
       })
       .catch((err) => {
@@ -65,8 +67,20 @@ export default function AttendanceScan() {
         {status === 'done' && (
           <div className="mt-6 space-y-2">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-2xl text-green-700">✓</div>
-            <p className="text-base font-semibold text-green-700">Attendance recorded!</p>
+            <p className="text-base font-semibold text-green-700">
+              {session?.action === 'time_in' ? 'Time in recorded!' : session?.action === 'time_out' ? 'Time out recorded!' : 'Attendance recorded!'}
+            </p>
             {programName && <p className="text-sm text-slate-600">{programName}</p>}
+            {session && (
+              <>
+                <p className="text-sm text-slate-700">
+                  {session.period === 'am' ? 'Morning' : 'Afternoon'} session · In {new Date(session.time_in).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                  {session.time_out && ` · Out ${new Date(session.time_out).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
+                </p>
+                <p className="text-xs text-slate-500">{session.action === 'time_in' ? 'Scan the same QR again when you leave to record your time out.' : session.message}</p>
+              </>
+            )}
+            <Link to="/trainee/documents" className="inline-block pt-2 text-sm font-medium text-brand-700 hover:underline">Go to My Documents →</Link>
           </div>
         )}
 

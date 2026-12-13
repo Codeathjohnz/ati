@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useLocation } from 'react-router-dom'
 import { trainingProgramsApi, type TrainingProgramPayload } from '../../api/trainingPrograms'
 import { trainingProgramTestsApi } from '../../api/tests'
 import { attendanceApi } from '../../api/attendance'
@@ -27,10 +28,21 @@ const emptyForm: TrainingProgramPayload = {
   digital_documents: false,
   chain_levels: ['Production'],
   venue: '',
+  max_participants: null,
+  hours_per_session: 4,
+  required_hours: null,
   start_date: '',
   end_date: '',
   status: 'upcoming',
   is_posted: false,
+}
+
+/** Days from start to end date (inclusive), for the required-hours hint. */
+function dayCount(start: string, end?: string | null): number {
+  if (!start) return 0
+  const a = new Date(start + 'T00:00:00').getTime()
+  const b = end ? new Date(end + 'T00:00:00').getTime() : a
+  return Math.max(1, Math.round((Math.max(a, b) - a) / 86400000) + 1)
 }
 
 const statusTone: Record<string, 'slate' | 'green' | 'amber' | 'blue'> = {
@@ -41,6 +53,7 @@ const statusTone: Record<string, 'slate' | 'green' | 'amber' | 'blue'> = {
 }
 
 export default function TrainingPrograms() {
+  const base = useLocation().pathname.startsWith('/admin') ? '/admin' : '/officer'
   const queryClient = useQueryClient()
   const [page, setPage] = useState(1)
   const [statusTab, setStatusTab] = useState<string>('all')
@@ -125,6 +138,9 @@ export default function TrainingPrograms() {
       chain_levels: p.chain_levels.slice(0, 1),
       training_course_id: p.training_course_id ?? null,
       venue: p.venue ?? '',
+      max_participants: p.max_participants ?? null,
+      hours_per_session: p.hours_per_session ?? 4,
+      required_hours: p.required_hours ?? null,
       start_date: p.start_date,
       end_date: p.end_date ?? '',
       status: p.status,
@@ -142,7 +158,8 @@ export default function TrainingPrograms() {
   function programActions(p: TrainingProgram) {
     return (
       <>
-        <Button size="sm" onClick={() => setShareProgram(p)}>Registration QR</Button>
+        <Link to={`${base}/training-programs/${p.id}`} className="inline-flex items-center rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700">Monitor</Link>
+        <Button size="sm" variant="secondary" onClick={() => setShareProgram(p)}>Registration QR</Button>
         <Button size="sm" variant="secondary" onClick={() => openEdit(p)}>Edit</Button>
         <MoreMenu
           items={[
@@ -250,7 +267,7 @@ export default function TrainingPrograms() {
                                 <div className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md border border-dashed border-slate-200 text-slate-300" aria-hidden>🖼️</div>
                               )}
                               <div className="min-w-0">
-                                <p className="font-medium leading-snug text-slate-800">{p.name}</p>
+                                <Link to={`${base}/training-programs/${p.id}`} className="font-medium leading-snug text-slate-800 hover:text-brand-700 hover:underline">{p.name}</Link>
                                 <div className="mt-1 flex flex-wrap gap-1.5">
                                   {p.status === 'ongoing' && <Badge tone="amber">Happening now</Badge>}
                                   {p.status === 'upcoming' && <Badge tone="blue">Upcoming</Badge>}
@@ -259,6 +276,7 @@ export default function TrainingPrograms() {
                                   {p.is_posted && <Badge tone="slate">Posted</Badge>}
                                   {!p.tmis_code && p.status !== 'cancelled' && <Badge tone="amber">TMIS code needed</Badge>}
                                   {p.digital_documents && <Badge tone="green">Digital documents</Badge>}
+                                  {p.max_participants ? <Badge tone="slate">Limit {p.max_participants}</Badge> : null}
                                 </div>
                                 {/* Phones: the hidden columns and the actions, under the name. */}
                                 <p className="mt-1.5 text-xs text-slate-500 md:hidden">
@@ -385,6 +403,33 @@ export default function TrainingPrograms() {
             <Field label="End Date">
               <Input type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
             </Field>
+          </div>
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-xs text-slate-500">
+              Attendance is taken per session — morning and afternoon of every training day. Participants scan the Attendance QR on arrival (time in) and when leaving (time out).
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field label="Participant limit">
+                <Input type="number" min={1} placeholder="No limit" value={form.max_participants ?? ''} onChange={(e) => setForm({ ...form, max_participants: e.target.value ? Number(e.target.value) : null })} />
+              </Field>
+              <Field label="Hours per session">
+                <Input type="number" min={0.5} max={8} step={0.5} value={form.hours_per_session ?? 4} onChange={(e) => setForm({ ...form, hours_per_session: Number(e.target.value) || 4 })} />
+              </Field>
+              <Field label="Required hours">
+                <Input
+                  type="number"
+                  min={0.5}
+                  step={0.5}
+                  placeholder={`${dayCount(form.start_date, form.end_date) * 2 * (form.hours_per_session ?? 4)} (all sessions)`}
+                  value={form.required_hours ?? ''}
+                  onChange={(e) => setForm({ ...form, required_hours: e.target.value ? Number(e.target.value) : null })}
+                />
+              </Field>
+            </div>
+            <p className="text-xs text-slate-500">
+              {dayCount(form.start_date, form.end_date)} day(s) × 2 sessions × {form.hours_per_session ?? 4} hrs = {dayCount(form.start_date, form.end_date) * 2 * (form.hours_per_session ?? 4)} scheduled hours.
+              Leave "Required hours" empty to require all of them. With a limit, people who join after it is reached go to a waiting list you can select from.
+            </p>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
             <input
@@ -591,8 +636,9 @@ function AttendanceQrPanel({ trainingProgramId }: { trainingProgramId: number })
     <div className="flex flex-col items-center gap-3 text-center">
       <img src={data.qr_data_uri} alt="Attendance QR code" className="h-56 w-56" />
       <p className="text-sm text-slate-600">
-        Trainees scan this with their phone camera to check in automatically — no app needed.
+        Trainees scan this with their phone camera — no app needed. The <strong>first scan</strong> in the morning or afternoon records their <strong>time in</strong>; scanning <strong>again when leaving</strong> records their <strong>time out</strong>.
       </p>
+      <p className="text-xs text-slate-500">Morning = before 12:00 noon, afternoon = from 12:00. A morning still open at lunch is closed by the next scan before 1:00 PM.</p>
       <p className="text-xs text-slate-400">Expires {new Date(data.expires_at).toLocaleString()}</p>
     </div>
   )

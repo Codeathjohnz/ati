@@ -33,6 +33,9 @@ class TrainingProgram extends Model
         'chain_levels',
         'training_course_id',
         'venue',
+        'max_participants',
+        'hours_per_session',
+        'required_hours',
         'start_date',
         'end_date',
         'status',
@@ -51,6 +54,9 @@ class TrainingProgram extends Model
         'is_posted' => 'boolean',
         'digital_documents' => 'boolean',
         'is_historical' => 'boolean',
+        'max_participants' => 'integer',
+        'hours_per_session' => 'float',
+        'required_hours' => 'float',
     ];
 
     /** Public URL of the uploaded poster (versioned so a replacement isn't served from cache), or null. */
@@ -117,5 +123,70 @@ class TrainingProgram extends Model
     public function tests(): HasMany
     {
         return $this->hasMany(TrainingProgramTest::class);
+    }
+
+    public function attendanceLogs(): HasMany
+    {
+        return $this->hasMany(AttendanceLog::class);
+    }
+
+    /** Seats in use: selected registrants plus anyone who attended without registering. */
+    public function seatsTaken(): int
+    {
+        $selected = $this->registrations()->where('status', TrainingRegistration::STATUS_SELECTED)->count();
+        $unlisted = $this->trainingHistory()
+            ->whereNotIn('trainee_id', TrainingRegistration::where('training_program_id', $this->id)->select('trainee_id'))
+            ->count();
+
+        return $selected + $unlisted;
+    }
+
+    public function isFull(): bool
+    {
+        return $this->max_participants !== null && $this->max_participants > 0 && $this->seatsTaken() >= $this->max_participants;
+    }
+
+    /** Status for a new registration: selected while seats remain, otherwise the waiting list. */
+    public function newRegistrationStatus(): string
+    {
+        return $this->isFull() ? TrainingRegistration::STATUS_WAITLISTED : TrainingRegistration::STATUS_SELECTED;
+    }
+
+    /**
+     * The training's sessions: a morning and an afternoon for every day from
+     * start to end date (at most 31 days).
+     *
+     * @return array<int, array{date: string, period: string}>
+     */
+    public function sessions(): array
+    {
+        if (! $this->start_date) {
+            return [];
+        }
+        $end = $this->end_date && $this->end_date->gte($this->start_date) ? $this->end_date : $this->start_date;
+        $sessions = [];
+        for ($day = $this->start_date->copy(), $i = 0; $day->lte($end) && $i < 31; $day->addDay(), $i++) {
+            $sessions[] = ['date' => $day->toDateString(), 'period' => AttendanceLog::AM];
+            $sessions[] = ['date' => $day->toDateString(), 'period' => AttendanceLog::PM];
+        }
+
+        return $sessions;
+    }
+
+    public function sessionHours(): float
+    {
+        return (float) ($this->hours_per_session ?: 4);
+    }
+
+    /** Hours of the whole schedule (sessions × hours per session). */
+    public function scheduledHours(): float
+    {
+        return count($this->sessions()) * $this->sessionHours();
+    }
+
+    /** Hours a participant must attend to complete the training — set by the officer, or the whole schedule. */
+    public function requiredHours(): float
+    {
+        return (float) ($this->required_hours ?: $this->scheduledHours());
     }
 }
