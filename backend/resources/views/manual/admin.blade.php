@@ -87,7 +87,7 @@
     </ol>
 
     <h2>3. Managing User Accounts</h2>
-    <p>Under <b>User Accounts</b>, create, deactivate, or delete login accounts for Administrators, Project Officers, <b>Resource Persons</b> and Trainees, and link a trainee's login to their profile. If something is wrong (a username or email already used, an invalid email, a password shorter than 8 characters), the form lists each problem next to its field. For a <b>Resource Person</b>, pick their name from the list exactly as written in the trainings — their account then shows the trainings they handle, the participants, and their evaluation ratings and rank.</p>
+    <p>Under <b>User Accounts</b>, create, deactivate, or delete login accounts for Administrators, Project Officers, <b>Resource Persons</b> and Trainees, and link a trainee's login to their profile. If something is wrong (a username or email already used, an invalid email, a password shorter than 8 characters), the form lists each problem next to its field. For a <b>Resource Person</b>, pick their name from the list exactly as written in the trainings — their account then shows their schedule (upcoming and ongoing trainings with dates, venue and morning/afternoon sessions), the topics they handle, each training's status, the participants, and their evaluation ratings and rank.</p>
 
     <div class="mock-screen" style="height: 100px;">
         <div style="position: absolute; top: 14px; left: 14px; width: 420px;">

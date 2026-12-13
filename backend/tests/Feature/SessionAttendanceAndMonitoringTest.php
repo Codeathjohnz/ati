@@ -153,7 +153,17 @@ class SessionAttendanceAndMonitoringTest extends TestCase
         $res = $this->actingAs($rp)->getJson('/api/v1/resource-person/me')->assertOk();
         $this->assertSame([$mine->id], collect($res->json('trainings'))->pluck('id')->all());
 
-        $this->actingAs($rp)->getJson("/api/v1/resource-person/trainings/{$mine->id}")->assertOk();
+        $mine->update([
+            'start_date' => now()->addDays(3)->toDateString(), 'end_date' => now()->addDays(4)->toDateString(), 'status' => 'upcoming',
+            'topics' => [['name' => 'Soil Health', 'duration' => '2 hrs', 'resource_person' => 'Maria Santos'], ['name' => 'Marketing', 'duration' => '1 hr', 'resource_person' => 'Pedro Cruz']],
+        ]);
+        $this->actingAs($rp)->getJson('/api/v1/resource-person/me')->assertJsonPath('trainings.0.status', 'upcoming')->assertJsonPath('trainings.0.topics.0.name', 'Soil Health');
+        $this->actingAs($rp)->getJson("/api/v1/resource-person/trainings/{$mine->id}")->assertOk()
+            ->assertJsonPath('status', 'upcoming')
+            ->assertJsonCount(4, 'sessions') // 2 days × morning / afternoon
+            ->assertJsonPath('topics.0.mine', true)
+            ->assertJsonPath('topics.1.mine', false)
+            ->assertJsonPath('topics.1.resource_person', 'Pedro Cruz');
         $this->actingAs($rp)->getJson("/api/v1/resource-person/trainings/{$other->id}")->assertForbidden();
         $this->actingAs($rp)->getJson('/api/v1/trainees')->assertForbidden();
     }

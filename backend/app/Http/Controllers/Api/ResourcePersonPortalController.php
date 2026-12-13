@@ -51,8 +51,10 @@ class ResourcePersonPortalController extends Controller
             'start_date' => $p->start_date?->toDateString(),
             'end_date' => $p->end_date?->toDateString(),
             'venue' => $p->venue,
-            'status' => $p->status,
+            'status' => $this->statusOf($p),
+            'days' => (int) (count($p->sessions()) / 2),
             'participants' => $p->training_history_count,
+            'registered' => $p->registrations()->where('status', 'selected')->count(),
             'topics' => $p->topicsFor(ResourcePersons::match($p->resourcePersons(), $name)),
             // Submitted in the portal, plus the imported (paper) evaluations of the same training.
             'my_evaluations' => RpEvaluation::whereHas('trainingHistory', fn ($q) => $q->where('training_program_id', $p->id))
@@ -92,14 +94,49 @@ class ResourcePersonPortalController extends Controller
             ->sortBy(fn ($p) => mb_strtolower((string) $p['name']))
             ->values();
 
+        $me = ResourcePersons::match($trainingProgram->resourcePersons(), $request->user()->name);
+        $myTopicKeys = collect($trainingProgram->topicsFor($me))->map(fn ($t) => ResourcePersons::topicKey($t['name'] ?? ''))->all();
+
         return response()->json([
             'id' => $trainingProgram->id,
             'name' => $trainingProgram->name,
+            'tmis_code' => $trainingProgram->tmis_code,
+            'description' => $trainingProgram->description,
             'start_date' => $trainingProgram->start_date?->toDateString(),
             'end_date' => $trainingProgram->end_date?->toDateString(),
             'venue' => $trainingProgram->venue,
+            'status' => $this->statusOf($trainingProgram),
+            'hours_per_session' => $trainingProgram->sessionHours(),
+            // Morning (8:00–12:00) and afternoon (1:00–5:00) sessions of every training day.
+            'sessions' => $trainingProgram->sessions(),
+            'resource_persons' => $trainingProgram->resourcePersons(),
+            // Every topic of the training, with who delivers it — the RP's own are flagged.
+            'topics' => collect($trainingProgram->topics ?? [])->map(fn ($t) => [
+                'name' => $t['name'] ?? '',
+                'duration' => $t['duration'] ?? null,
+                'resource_person' => $t['resource_person'] ?? (count($trainingProgram->resourcePersons()) === 1 ? $trainingProgram->resourcePersons()[0] : null),
+                'mine' => in_array(ResourcePersons::topicKey($t['name'] ?? ''), $myTopicKeys, true),
+            ])->values(),
             'participants' => $participants,
         ]);
+    }
+
+    /**
+     * Status by the calendar: Upcoming before the start date, Ongoing during
+     * the training, Completed after it; Cancelled when the officer cancelled it.
+     */
+    private function statusOf(TrainingProgram $p): string
+    {
+        if ($p->status === 'cancelled') {
+            return 'cancelled';
+        }
+        if (! $p->start_date) {
+            return $p->status ?? 'upcoming';
+        }
+        $today = now()->setTimezone(config('app.local_timezone', 'Asia/Manila'))->toDateString();
+        $end = ($p->end_date ?? $p->start_date)->toDateString();
+
+        return $today < $p->start_date->toDateString() ? 'upcoming' : ($today > $end ? 'completed' : 'ongoing');
     }
 
     private function programsFor(string $name)

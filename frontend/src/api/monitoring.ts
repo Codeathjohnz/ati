@@ -122,8 +122,10 @@ export interface RpPortal {
     start_date: string | null
     end_date: string | null
     venue: string | null
-    status: string
+    status: RpTrainingStatus
+    days: number
     participants: number
+    registered: number
     topics: Array<{ name: string; duration?: string | null }>
     my_evaluations: number
   }>
@@ -143,12 +145,21 @@ export interface RpPortal {
   }
 }
 
+export type RpTrainingStatus = 'upcoming' | 'ongoing' | 'completed' | 'cancelled'
+
 export interface RpTraining {
   id: number
   name: string
+  tmis_code: string | null
+  description: string | null
   start_date: string | null
   end_date: string | null
   venue: string | null
+  status: RpTrainingStatus
+  hours_per_session: number
+  sessions: Array<{ date: string; period: SessionPeriod }>
+  resource_persons: string[]
+  topics: Array<{ name: string; duration: string | null; resource_person: string | null; mine: boolean }>
   participants: Array<{ name: string | null; sex: string | null; city_municipality: string | null; organization: string | null; attended: boolean; status: string }>
 }
 
