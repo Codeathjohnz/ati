@@ -39,7 +39,7 @@ export default function TraineesList() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Trainees</h1>
-          <p className="text-sm text-slate-500">Searchable database of all ATI-Caraga trainees.</p>
+          <p className="text-sm text-slate-500">Searchable database of all ATI-Caraga trainees. Those with an active account are listed first.</p>
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={() => setShowFilters((s) => !s)}>
@@ -77,6 +77,7 @@ export default function TraineesList() {
               <option value="docs_missing">Documents not yet submitted</option>
             </optgroup>
             <optgroup label="Account">
+              <option value="has_account">Has an active account</option>
               <option value="no_account">No login account</option>
               <option value="account_inactive">Account deactivated</option>
             </optgroup>
@@ -151,6 +152,7 @@ export default function TraineesList() {
                     <th className="hidden px-5 py-2.5 md:table-cell">Location</th>
                     <th className="hidden px-5 py-2.5 lg:table-cell">Organization</th>
                     <th className="hidden px-5 py-2.5 sm:table-cell">Trainings</th>
+                    <th className="px-3 py-2.5 sm:px-5">Account</th>
                     <th className="px-3 py-2.5 sm:px-5" />
                   </tr>
                 </thead>
@@ -169,6 +171,11 @@ export default function TraineesList() {
                       <td className="hidden px-5 py-3 text-slate-600 md:table-cell">{placeOf(t)}</td>
                       <td className="hidden px-5 py-3 text-slate-600 lg:table-cell">{t.organization_affiliation ?? '—'}</td>
                       <td className="hidden px-5 py-3 text-slate-600 sm:table-cell">{t.training_count ?? 0}</td>
+                      <td className="whitespace-nowrap px-3 py-3 sm:px-5">
+                        {!t.has_login ? <span className="text-xs text-slate-400">No account</span>
+                          : t.account_active ? <Badge tone="green">Active</Badge>
+                          : <Badge tone="red">Deactivated</Badge>}
+                      </td>
                       <td className="px-3 py-3 text-right sm:px-5">
                         <Link to={`/officer/trainees/${t.id}`}>
                           <Button size="sm" variant="secondary">View</Button>
@@ -178,7 +185,7 @@ export default function TraineesList() {
                   ))}
                   {data.data.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">No trainees match these filters.</td>
+                      <td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-400">No trainees match these filters.</td>
                     </tr>
                   )}
                 </tbody>

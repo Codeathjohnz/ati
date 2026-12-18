@@ -87,7 +87,7 @@
     </ol>
 
     <h2>3. Managing Trainees</h2>
-    <p>Under <b>Trainees</b>, click <b>Add Trainee</b> to register a new trainee profile, or click an existing row to view/edit their full profile, training history, document compliance, and competency gaps.</p>
+    <p>Under <b>Trainees</b>, click <b>Add Trainee</b> to register a new trainee profile, or click an existing row to view/edit their full profile, training history, document compliance, and competency gaps. Trainees with an active login account are listed first, followed by deactivated accounts and then those without an account; the <b>Account</b> column shows which is which.</p>
 
     <div class="mock-screen" style="height: 110px;">
         <div style="position: absolute; top: 14px; left: 14px; width: 420px;">

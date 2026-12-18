@@ -48,6 +48,8 @@ export interface TraineeProfile {
   year_last_attended?: string | null
   training_count?: number
   has_login: boolean
+  /** Sent by the trainee list only; null when there is no account. */
+  account_active?: boolean | null
   /** "rp_evaluation_dataset" when created from the imported RP evaluation forms. */
   source?: string | null
   created_at?: string

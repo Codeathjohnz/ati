@@ -27,7 +27,7 @@ class TraineeProfileController extends Controller
      */
     public function index(Request $request)
     {
-        $query = TraineeProfile::query()->withCount('trainingHistory as training_count');
+        $query = TraineeProfile::query()->with('user:id,is_active')->withCount('trainingHistory as training_count');
 
         if ($request->filled('q')) {
             $term = '%'.$request->string('q').'%';
@@ -89,12 +89,19 @@ class TraineeProfileController extends Controller
                 ->whereDoesntHave('documentSubmissions', fn ($q) => $q->where('submitted', false)->orWhere('review_status', '!=', 'approved')),
             'joined_upcoming' => $query->whereHas('registrations.trainingProgram', fn ($q) => $q->whereIn('status', TrainingProgram::JOINABLE_STATUSES)),
             'no_trainings' => $query->whereDoesntHave('trainingHistory'),
+            'has_account' => $query->whereHas('user', fn ($q) => $q->where('is_active', true)),
             'no_account' => $query->whereNull('user_id'),
             'account_inactive' => $query->whereHas('user', fn ($q) => $q->where('is_active', false)),
             default => null,
         };
 
-        $query->orderBy('last_name')->orderBy('first_name');
+        // Trainees who use the portal come first: active accounts, then deactivated
+        // ones, then the (mostly imported) profiles without a login.
+        $query->orderByRaw('CASE
+                WHEN EXISTS (SELECT 1 FROM users WHERE users.id = trainee_profiles.user_id AND users.is_active = 1) THEN 0
+                WHEN trainee_profiles.user_id IS NOT NULL THEN 1
+                ELSE 2 END')
+            ->orderBy('last_name')->orderBy('first_name')->orderBy('id');
 
         $perPage = min((int) $request->input('per_page', 15), 100) ?: 15;
         $trainees = $query->paginate($perPage);
