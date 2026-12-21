@@ -145,7 +145,7 @@
     </ol>
 
     <h2>6. Managing Training Programs</h2>
-    <p>Under <b>Training Programs</b>, create and edit programs: name, one or more chain levels it covers, resource person and topics (for the evaluation form), venue, dates, and status. Check "Open for trainee registration" to let trainees sign up, and add pre/post-tests from the Tests button.</p>
+    <p>Under <b>Training Programs</b>, create and edit programs: name, one or more chain levels it covers, resource persons and their topics (for the evaluation form) — pick each resource person from the dropdown of Resource Person accounts, so the training appears in their portal, or choose "Other" to type the name of one who has no account yet, venue, dates, and status. Check "Open for trainee registration" to let trainees sign up, and add pre/post-tests from the Tests button.</p>
 
     <div class="mock-screen" style="height: 90px;">
         <div style="position: absolute; top: 14px; left: 14px; width: 420px;">

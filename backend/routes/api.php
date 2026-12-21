@@ -136,6 +136,7 @@ Route::prefix('v1')->group(function () {
 
             Route::apiResource('training-programs', TrainingProgramController::class)
                 ->parameters(['training-programs' => 'trainingProgram']);
+            Route::get('resource-person-accounts', [\App\Http\Controllers\Api\ResourcePersonPortalController::class, 'accounts']);
             Route::get('training-programs-upcoming', [TrainingProgramController::class, 'upcoming']);
             Route::get('training-programs/{trainingProgram}/confirmations', [TrainingConfirmationController::class, 'forTrainingProgram']);
             Route::get('trainees/{trainee}/confirmations', [TrainingConfirmationController::class, 'forTrainee']);

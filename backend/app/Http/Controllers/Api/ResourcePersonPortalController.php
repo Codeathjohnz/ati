@@ -30,6 +30,22 @@ class ResourcePersonPortalController extends Controller
         return response()->json(['data' => $names]);
     }
 
+    /** Active Resource Person accounts — the dropdown in the training form. */
+    public function accounts()
+    {
+        $names = \App\Models\User::query()
+            ->where('role', \App\Models\User::ROLE_RESOURCE_PERSON)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->pluck('name')
+            ->map(fn ($n) => trim((string) $n))
+            ->filter()
+            ->unique(fn ($n) => mb_strtolower($n))
+            ->values();
+
+        return response()->json(['data' => $names]);
+    }
+
     public function me(Request $request, RpRankingService $rankings)
     {
         $name = $request->user()->name;

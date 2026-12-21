@@ -35,6 +35,8 @@ export interface TrainingProgramPayload {
 }
 
 export const trainingProgramsApi = {
+  /** Names of active Resource Person accounts, for the RP dropdown. */
+  rpAccounts: () => apiClient.get<{ data: string[] }>('/resource-person-accounts').then((r) => r.data.data),
   list: (filters: TrainingProgramFilters = {}) =>
     apiClient
       .get<PaginatedResponse<TrainingProgram> & { status_counts?: Record<string, number> }>('/training-programs', {

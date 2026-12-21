@@ -1,6 +1,10 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { trainingProgramsApi } from '../api/trainingPrograms'
 import type { TrainingTopic } from '../types'
 import { Button, Input, Select } from './ui'
 
+const OTHER = '__other__'
 const same = (a?: string | null, b?: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase()
 
 /**
@@ -20,6 +24,16 @@ export default function ResourcePersonsEditor({
   topics: TrainingTopic[]
   onChange: (names: string[], topics: TrainingTopic[]) => void
 }) {
+  const { data: accounts = [], isLoading: accountsLoading } = useQuery({
+    queryKey: ['resource-person-accounts'],
+    queryFn: trainingProgramsApi.rpAccounts,
+    staleTime: 60_000,
+  })
+  // Rows where the officer chose to type a name (an RP who has no account).
+  const [typing, setTyping] = useState<boolean[]>([])
+  const isTyping = (ri: number) => !!typing[ri]
+  const setTypingAt = (ri: number, v: boolean) => setTyping((t) => { const n = [...t]; n[ri] = v; return n })
+
   const single = names.length <= 1
   const ownerOf = (t: TrainingTopic) => (single ? names[0] ?? '' : names.find((n) => same(n, t.resource_person)))
   const unassigned = topics.map((t, i) => ({ t, i })).filter(({ t }) => !single && ownerOf(t) === undefined)
@@ -37,6 +51,7 @@ export default function ResourcePersonsEditor({
 
   const removeRp = (ri: number) => {
     const gone = names[ri]
+    setTyping((t) => t.filter((_, idx) => idx !== ri))
     // Their topics go to "not assigned" so nothing is lost by accident.
     onChange(names.filter((_, idx) => idx !== ri), topics.map((t) => (same(t.resource_person, gone) ? { ...t, resource_person: null } : t)))
   }
@@ -50,6 +65,9 @@ export default function ResourcePersonsEditor({
   return (
     <div className="space-y-3">
       {names.length === 0 && <p className="text-sm text-slate-500">No resource person yet.</p>}
+      {!accountsLoading && accounts.length === 0 && (
+        <p className="text-xs text-slate-500">No Resource Person accounts yet — the admin creates them in Users. You can still type a name with “Other”.</p>
+      )}
 
       {names.map((name, ri) => {
         const own = topics.map((t, i) => ({ t, i })).filter(({ t }) => (single ? true : same(t.resource_person, name) && name.trim() !== ''))
@@ -58,13 +76,44 @@ export default function ResourcePersonsEditor({
             <div className="flex items-center gap-2">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">{ri + 1}</span>
               <div className="min-w-0 flex-1">
-                <Input
-                  value={name}
-                  onChange={(e) => rename(ri, e.target.value)}
-                  placeholder="Resource Person's full name"
-                  aria-label={`Resource person ${ri + 1}`}
-                  className="bg-white font-medium"
-                />
+                {isTyping(ri) ? (
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Input
+                        autoFocus
+                        value={name}
+                        onChange={(e) => rename(ri, e.target.value)}
+                        placeholder="Resource Person's full name"
+                        aria-label={`Resource person ${ri + 1}`}
+                        className="bg-white font-medium"
+                      />
+                    </div>
+                    <button type="button" className="shrink-0 text-xs text-brand-700 hover:underline" onClick={() => setTypingAt(ri, false)}>
+                      Choose from list
+                    </button>
+                  </div>
+                ) : (
+                  <Select
+                    value={name}
+                    aria-label={`Resource person ${ri + 1}`}
+                    className="bg-white font-medium"
+                    onChange={(e) => {
+                      if (e.target.value === OTHER) {
+                        setTypingAt(ri, true)
+                        if (accounts.some((a) => same(a, name))) rename(ri, '')
+                      } else {
+                        rename(ri, e.target.value)
+                      }
+                    }}
+                  >
+                    <option value="">{accountsLoading ? 'Loading resource persons…' : 'Choose a resource person…'}</option>
+                    {name.trim() !== '' && !accounts.some((a) => same(a, name)) && <option value={name}>{name} (no account)</option>}
+                    {accounts
+                      .filter((a) => same(a, name) || !names.some((n, idx) => idx !== ri && same(n, a)))
+                      .map((a) => <option key={a} value={same(a, name) ? name : a}>{a}</option>)}
+                    <option value={OTHER}>Other — type a name (no account yet)…</option>
+                  </Select>
+                )}
               </div>
               <button type="button" className="shrink-0 px-1 text-xs text-red-600 hover:underline" onClick={() => removeRp(ri)}>
                 Remove
@@ -88,7 +137,7 @@ export default function ResourcePersonsEditor({
                 disabled={!single && name.trim() === ''}
                 className="text-xs font-medium text-brand-700 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
                 onClick={() => onChange(names, [...topics, { name: '', duration: '', resource_person: name }])}
-                title={!single && name.trim() === '' ? 'Type the name first' : undefined}
+                title={!single && name.trim() === '' ? 'Choose the resource person first' : undefined}
               >
                 + Add topic{name.trim() ? ` for ${name.trim().split(' ')[0]}` : ''}
               </button>
