@@ -10,6 +10,9 @@ export interface SessionRow {
   time_out: string | null
   hours: number | null
   status: SessionStatus
+  /** qr = scanned by the participant; officer = recorded by hand by the Project Officer. */
+  source?: 'qr' | 'officer' | null
+  log_id?: number | null
 }
 
 /** Morning / afternoon attendance of one participant in one training. */
@@ -173,6 +176,10 @@ export const monitoringApi = {
     apiClient.delete<{ message: string }>(`/training-programs/${id}/participants/${registrationId}`).then((r) => r.data),
   closeSession: (id: number, date: string, period: SessionPeriod) =>
     apiClient.post<{ message: string; count: number }>(`/training-programs/${id}/sessions/close`, { date, period }).then((r) => r.data),
+  recordAttendance: (id: number, body: { trainee_id: number; date: string; period: SessionPeriod; time_in: string; time_out: string | null }) =>
+    apiClient.put<{ message: string; log_id: number }>(`/training-programs/${id}/attendance`, body).then((r) => r.data),
+  removeAttendance: (id: number, logId: number) =>
+    apiClient.delete<{ message: string }>(`/training-programs/${id}/attendance/${logId}`).then((r) => r.data),
   complianceTracker: (params: { page?: number; search?: string; status?: string; training_program_id?: number | string }) =>
     apiClient.get<ComplianceTracker>('/compliance-tracker', { params }).then((r) => r.data),
   rpMe: () => apiClient.get<RpPortal>('/resource-person/me').then((r) => r.data),

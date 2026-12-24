@@ -9,6 +9,7 @@ import {
   PERIOD_LABEL,
   type ParticipantProgress,
   type ProgramMonitoring as Monitoring,
+  type SessionPeriod,
   type SessionRow,
 } from '../../api/monitoring'
 import { trainingProgramsApi } from '../../api/trainingPrograms'
@@ -16,7 +17,7 @@ import { traineesApi } from '../../api/trainees'
 import { extractErrorMessage } from '../../api/client'
 import { EvaluationResults } from '../../components/EvaluationForms'
 import MasterList from '../../components/MasterList'
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorBlock, Input, LoadingBlock, Modal } from '../../components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorBlock, Input, LoadingBlock, Modal, Select } from '../../components/ui'
 
 type Tab = 'participants' | 'attendance' | 'tests' | 'evaluations' | 'list'
 
@@ -99,7 +100,15 @@ export default function ProgramMonitoring() {
       </div>
 
       {tab === 'participants' && <ParticipantsTab data={data} base={base} onAct={(fn) => { setNotice(null); act.mutate(fn) }} busy={act.isPending} />}
-      {tab === 'attendance' && <AttendanceTab data={data} onClose={(date, period) => { setNotice(null); act.mutate(() => monitoringApi.closeSession(id, date, period)) }} busy={act.isPending} />}
+      {tab === 'attendance' && (
+        <AttendanceTab
+          data={data}
+          programId={id}
+          onClose={(date, period) => { setNotice(null); act.mutate(() => monitoringApi.closeSession(id, date, period)) }}
+          onSaved={(text) => { setNotice({ ok: true, text }); refresh() }}
+          busy={act.isPending}
+        />
+      )}
       {tab === 'tests' && <TestsTab data={data} />}
       {tab === 'evaluations' && (program ? <Card><EvaluationResults program={program} onEdit={() => {}} /></Card> : <LoadingBlock />)}
       {tab === 'list' && (program ? <Card className="p-5"><MasterList program={program} /></Card> : <LoadingBlock />)}
@@ -293,11 +302,19 @@ function SessionCell({ s }: { s: SessionRow }) {
     <span className={clsx('text-xs', s.status === 'no_time_out' ? 'text-amber-700' : 'text-slate-700')}>
       {formatTime(s.time_in)} – {s.time_out ? formatTime(s.time_out) : s.status === 'in' ? 'in session' : 'no time-out'}
       {s.hours != null && <span className="ml-1 text-slate-400">({s.hours}h)</span>}
+      {s.source === 'officer' && <span className="ml-1 rounded bg-sky-50 px-1 text-[10px] font-medium text-sky-700" title="Recorded by hand by the Project Officer">by officer</span>}
     </span>
   )
 }
 
-function AttendanceTab({ data, onClose, busy }: { data: Monitoring; onClose: (date: string, period: 'am' | 'pm') => void; busy: boolean }) {
+function AttendanceTab({ data, programId, onClose, onSaved, busy }: {
+  data: Monitoring
+  programId: number
+  onClose: (date: string, period: 'am' | 'pm') => void
+  onSaved: (message: string) => void
+  busy: boolean
+}) {
+  const [marking, setMarking] = useState<MarkDraft | null>(null)
   const tracked = data.participants.filter((p) => p.attendance.tracked)
   const columns = Array.from(new Map(tracked.flatMap((p) => p.attendance.sessions).map((s) => [s.date + s.period, { date: s.date, period: s.period }])).values())
     .sort((a, b) => (a.date + a.period).localeCompare(b.date + b.period))
@@ -307,7 +324,8 @@ function AttendanceTab({ data, onClose, busy }: { data: Monitoring; onClose: (da
     <Card>
       <CardHeader
         title="Attendance per session"
-        subtitle="Participants scan the attendance QR when they arrive (time in) and again when they leave (time out), morning and afternoon. Hours = time in to time out (with a 15-minute grace), up to the session length."
+        subtitle="Participants scan the attendance QR when they arrive (time in) and again when they leave (time out), morning and afternoon. Hours = time in to time out (with a 15-minute grace), up to the session length. For someone who cannot scan (no phone or no account), use Mark present — or click an Absent cell."
+        action={<Button size="sm" className="whitespace-nowrap" onClick={() => setMarking({})}>Mark present</Button>}
       />
       {tracked.length === 0 ? (
         <EmptyState title="No session attendance yet" description="Show the Attendance QR at the venue; each scan records a time in or time out for the current morning or afternoon session." />
@@ -342,7 +360,16 @@ function AttendanceTab({ data, onClose, busy }: { data: Monitoring; onClose: (da
                     <td className="sticky left-0 whitespace-nowrap bg-white px-3 py-2 font-medium text-slate-800">{p.trainee.name}</td>
                     {sessionCols.map((c) => {
                       const s = byKey.get(c.date + c.period)
-                      return <td key={c.date + c.period} className="whitespace-nowrap px-3 py-2 text-center">{s ? <SessionCell s={s} /> : '—'}</td>
+                      return <td key={c.date + c.period} className="whitespace-nowrap px-3 py-2 text-center">{s && canMark(s) ? (
+                        <button
+                          type="button"
+                          className="rounded px-1 py-0.5 hover:bg-sky-50 hover:ring-1 hover:ring-sky-200"
+                          title={s.source === 'officer' ? 'Edit or remove this hand-recorded session' : 'Mark present for this session'}
+                          onClick={() => setMarking({ traineeId: p.trainee.id, date: s.date, period: s.period, session: s })}
+                        >
+                          <SessionCell s={s} />
+                        </button>
+                      ) : s ? <SessionCell s={s} /> : '—'}</td>
                     })}
                     <td className={clsx('px-3 py-2 text-right font-medium tabular-nums', p.attendance.complete ? 'text-green-700' : 'text-red-600')}>{p.attendance.hours_attended} / {p.attendance.hours_required}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{p.attendance.absences}</td>
@@ -358,7 +385,130 @@ function AttendanceTab({ data, onClose, busy }: { data: Monitoring; onClose: (da
           {data.participants.length - tracked.length} participant(s) have no session log (imported paper records, or a single check-in from before morning/afternoon tracking) and are counted as attended.
         </p>
       )}
+      <AttendanceModal data={data} programId={programId} draft={marking} onClose={() => setMarking(null)} onSaved={onSaved} />
     </Card>
+  )
+}
+
+const canMark = (s: SessionRow) => s.source === 'officer' || s.status === 'absent'
+
+/** Today's date in the Philippines, YYYY-MM-DD. */
+const manilaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date())
+/** "HH:MM" in Philippine time from an ISO timestamp. */
+const manilaHm = (iso: string | null | undefined) =>
+  iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso)) : ''
+const DEFAULT_TIMES: Record<SessionPeriod, [string, string]> = { am: ['08:00', '12:00'], pm: ['13:00', '17:00'] }
+
+type MarkDraft = { traineeId?: number; date?: string; period?: SessionPeriod; session?: SessionRow }
+
+function AttendanceModal({ data, programId, draft, onClose, onSaved }: {
+  data: Monitoring
+  programId: number
+  draft: MarkDraft | null
+  onClose: () => void
+  onSaved: (message: string) => void
+}) {
+  const today = manilaToday()
+  // Everyone who may be marked: participants with an attendance record (not imported) and selected registrants who have not attended yet.
+  const people = [
+    ...data.participants.filter((p) => !p.imported).map((p) => ({ id: p.trainee.id, name: p.trainee.name ?? '—' })),
+    ...data.not_yet_attended.filter((r) => r.status === 'selected').map((r) => ({ id: r.trainee.id, name: `${r.trainee.name ?? '—'} (not yet attended)` })),
+  ].sort((a, b) => a.name.localeCompare(b.name))
+  const sessions = data.program.sessions.filter((s) => s.date <= today)
+  const current = [...sessions].reverse()[0]
+
+  const [traineeId, setTraineeId] = useState<number | ''>('')
+  const [session, setSession] = useState('')
+  const [timeIn, setTimeIn] = useState('')
+  const [timeOut, setTimeOut] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [opened, setOpened] = useState<MarkDraft | null>(null)
+
+  // Fill the form each time it opens.
+  if (draft && draft !== opened) {
+    setOpened(draft)
+    const date = draft.date ?? current?.date ?? ''
+    const period = draft.period ?? current?.period ?? 'am'
+    setTraineeId(draft.traineeId ?? '')
+    setSession(date ? `${date}|${period}` : '')
+    const officer = draft.session?.source === 'officer'
+    setTimeIn(officer ? manilaHm(draft.session?.time_in) : DEFAULT_TIMES[period][0])
+    setTimeOut(officer ? manilaHm(draft.session?.time_out) : DEFAULT_TIMES[period][1])
+    setError(null)
+  }
+
+  const [date, period] = session.split('|') as [string, SessionPeriod]
+  const existingLog = draft?.session?.source === 'officer' && draft.session.date === date && draft.session.period === period && draft.traineeId === traineeId ? draft.session.log_id : null
+
+  const save = useMutation({
+    mutationFn: () => monitoringApi.recordAttendance(programId, { trainee_id: Number(traineeId), date, period, time_in: timeIn, time_out: timeOut || null }),
+    onSuccess: (r) => { onSaved(r.message); onClose() },
+    onError: (e) => setError(extractErrorMessage(e, 'Could not record the attendance.')),
+  })
+  const remove = useMutation({
+    mutationFn: () => monitoringApi.removeAttendance(programId, Number(existingLog)),
+    onSuccess: (r) => { onSaved(r.message); onClose() },
+    onError: (e) => setError(extractErrorMessage(e, 'Could not remove this session.')),
+  })
+
+  return (
+    <Modal open={!!draft} onClose={onClose} title="Mark present">
+      <form
+        className="space-y-3"
+        onSubmit={(e) => { e.preventDefault(); setError(null); save.mutate() }}
+      >
+        <p className="text-sm text-slate-600">
+          For a participant who cannot scan the attendance QR (no phone or no account). The session is labelled <span className="rounded bg-sky-50 px-1 text-xs font-medium text-sky-700">by officer</span> so it can be told apart from QR scans.
+        </p>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium text-slate-700">Participant</span>
+          <Select value={traineeId} onChange={(e) => setTraineeId(e.target.value ? Number(e.target.value) : '')} required>
+            <option value="">Choose a participant…</option>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </Select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium text-slate-700">Session</span>
+          <Select
+            value={session}
+            required
+            onChange={(e) => {
+              setSession(e.target.value)
+              const p = e.target.value.split('|')[1] as SessionPeriod
+              if (p) { setTimeIn(DEFAULT_TIMES[p][0]); setTimeOut(DEFAULT_TIMES[p][1]) }
+            }}
+          >
+            <option value="">Choose the session…</option>
+            {sessions.map((s) => <option key={s.date + s.period} value={`${s.date}|${s.period}`}>{formatDay(s.date)} — {PERIOD_LABEL[s.period]}</option>)}
+          </Select>
+          {sessions.length === 0 && <span className="mt-1 block text-xs text-amber-700">The training has not started yet.</span>}
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium text-slate-700">Time in</span>
+            <Input type="time" value={timeIn} onChange={(e) => setTimeIn(e.target.value)} required />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium text-slate-700">Time out <span className="font-normal text-slate-400">(optional)</span></span>
+            <Input type="time" value={timeOut} onChange={(e) => setTimeOut(e.target.value)} />
+          </label>
+        </div>
+        <p className="text-xs text-slate-500">Leave the time out blank if they are still in the session; “Close session” gives it later.</p>
+        {error && <ErrorBlock message={error} />}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          {existingLog ? (
+            <button type="button" className="text-sm text-red-600 hover:underline disabled:opacity-50" disabled={remove.isPending}
+              onClick={() => window.confirm('Remove this hand-recorded session? The participant will show as absent for it.') && remove.mutate()}>
+              Remove this session
+            </button>
+          ) : <span />}
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={save.isPending || !traineeId || !session}>{save.isPending ? 'Saving…' : 'Save attendance'}</Button>
+          </div>
+        </div>
+      </form>
+    </Modal>
   )
 }
 

@@ -148,6 +148,8 @@ Route::prefix('v1')->group(function () {
             Route::post('training-programs/{trainingProgram}/participants', [\App\Http\Controllers\Api\ProgramMonitoringController::class, 'addParticipant']);
             Route::patch('training-programs/{trainingProgram}/participants/{registration}', [\App\Http\Controllers\Api\ProgramMonitoringController::class, 'updateParticipant']);
             Route::delete('training-programs/{trainingProgram}/participants/{registration}', [\App\Http\Controllers\Api\ProgramMonitoringController::class, 'removeParticipant']);
+            Route::put('training-programs/{trainingProgram}/attendance', [\App\Http\Controllers\Api\ProgramMonitoringController::class, 'recordAttendance']);
+            Route::delete('training-programs/{trainingProgram}/attendance/{attendanceLog}', [\App\Http\Controllers\Api\ProgramMonitoringController::class, 'removeAttendance']);
             Route::post('training-programs/{trainingProgram}/sessions/close', [\App\Http\Controllers\Api\ProgramMonitoringController::class, 'closeSession']);
             Route::get('training-programs/{trainingProgram}/registrations', [TrainingRegistrationController::class, 'forTrainingProgram']);
             Route::get('training-programs/{trainingProgram}/attendance-qr', [AttendanceController::class, 'generateQr']);

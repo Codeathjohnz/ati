@@ -9,6 +9,7 @@ use App\Models\TraineeProfile;
 use App\Models\TrainingHistory;
 use App\Models\TrainingProgram;
 use App\Models\TrainingRegistration;
+use App\Services\AttendanceService;
 use App\Services\TrainingProgressService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -135,6 +136,87 @@ class ProgramMonitoringController extends Controller
             "Removed {$name} from the participants of \"{$trainingProgram->name}\".");
 
         return response()->json(['message' => "{$name} was removed from the training."]);
+    }
+
+    /**
+     * Mark a participant present for one session by hand — for someone who
+     * cannot scan the attendance QR (no phone, no account). The officer enters
+     * the time in (and time out); the session is labelled "recorded by officer".
+     * A session the participant already scanned stays as scanned.
+     */
+    public function recordAttendance(Request $request, TrainingProgram $trainingProgram, AttendanceService $attendance)
+    {
+        $tz = config('app.local_timezone', 'Asia/Manila');
+        $today = now()->setTimezone($tz)->toDateString();
+        $data = $request->validate([
+            'trainee_id' => ['required', 'integer', Rule::exists('trainee_profiles', 'id')],
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
+            'period' => ['required', Rule::in([AttendanceLog::AM, AttendanceLog::PM])],
+            'time_in' => ['required', 'date_format:H:i'],
+            'time_out' => ['nullable', 'date_format:H:i', 'after:time_in'],
+        ], [
+            'date.before_or_equal' => 'Attendance can only be recorded for today or an earlier day.',
+            'time_out.after' => 'The time out must be later than the time in.',
+            'trainee_id.required' => 'Choose the participant.',
+        ]);
+
+        if ($trainingProgram->start_date && $data['date'] < $trainingProgram->start_date->toDateString()) {
+            abort(422, 'That day is before the training starts.');
+        }
+        $morning = $data['period'] === AttendanceLog::AM;
+        if ($morning ? $data['time_in'] >= '12:00' : $data['time_in'] < '12:00') {
+            abort(422, $morning ? 'A morning time in must be before 12:00 noon.' : 'An afternoon time in must be from 12:00 noon on.');
+        }
+        $in = Carbon::parse($data['date'].' '.$data['time_in'], $tz);
+        $out = $data['time_out'] ? Carbon::parse($data['date'].' '.$data['time_out'], $tz) : null;
+        if ($in->isFuture() || $out?->isFuture()) {
+            abort(422, 'The time in and time out cannot be later than now.');
+        }
+
+        $trainee = TraineeProfile::findOrFail($data['trainee_id']);
+        $registration = TrainingRegistration::where('training_program_id', $trainingProgram->id)->where('trainee_id', $trainee->id)->first();
+        $history = TrainingHistory::where('training_program_id', $trainingProgram->id)->where('trainee_id', $trainee->id)->first();
+        abort_if($registration?->status === TrainingRegistration::STATUS_WAITLISTED && ! $history, 422,
+            "{$trainee->full_name} is on the waiting list. Select them as a participant first.");
+        abort_if(! $registration && ! $history, 422, "{$trainee->full_name} is not a participant of this training. Add them first.");
+        abort_if($history && ($history->source === 'rp_evaluation_dataset' || $history->is_historical), 422,
+            'This is an imported record — its attendance was taken on paper.');
+
+        $log = $history ? AttendanceLog::where('training_history_id', $history->id)->whereDate('session_date', $data['date'])->where('period', $data['period'])->first() : null;
+        abort_if($log && $log->time_in_source !== AttendanceLog::SOURCE_OFFICER, 422,
+            "{$trainee->full_name} already scanned the QR for this session. Use \"Close session\" to give them a time out.");
+
+        $label = Carbon::parse($data['date'])->format('M j').' '.($morning ? 'morning' : 'afternoon');
+        $log = \Illuminate\Support\Facades\DB::transaction(function () use ($history, $log, $trainee, $trainingProgram, $attendance, $data, $request, $in, $out) {
+            $history ??= $attendance->record($trainee, $trainingProgram, $data['date'], 'Attendance recorded by the Project Officer.', $request->user()->id);
+            $log ??= new AttendanceLog(['training_history_id' => $history->id, 'session_date' => $data['date'], 'period' => $data['period']]);
+            $log->fill(['trainee_id' => $trainee->id, 'training_program_id' => $trainingProgram->id,
+                'time_in' => $in->copy()->utc(), 'time_in_source' => AttendanceLog::SOURCE_OFFICER,
+                'time_out' => $out?->copy()->utc(), 'time_out_source' => $out ? AttendanceLog::SOURCE_OFFICER : null,
+                'recorded_by' => $request->user()->id])->save();
+
+            return $log;
+        });
+
+        ActivityLog::record($request->user()->id, 'attendance.recorded_by_officer', 'TrainingProgram', $trainingProgram->id,
+            "Recorded {$trainee->full_name} present for the {$label} session of \"{$trainingProgram->name}\" ({$data['time_in']}–".($data['time_out'] ?? 'no time out').').');
+
+        return response()->json(['message' => "{$trainee->full_name} is marked present for the {$label} session.", 'log_id' => $log->id]);
+    }
+
+    /** Undo a session the officer recorded by hand (QR scans cannot be removed). */
+    public function removeAttendance(Request $request, TrainingProgram $trainingProgram, AttendanceLog $attendanceLog)
+    {
+        abort_unless($attendanceLog->training_program_id === $trainingProgram->id, 404);
+        abort_unless($attendanceLog->time_in_source === AttendanceLog::SOURCE_OFFICER, 422, 'A session the participant scanned with the QR cannot be removed.');
+
+        $name = $attendanceLog->trainee?->full_name;
+        $label = $attendanceLog->session_date->format('M j').' '.($attendanceLog->period === AttendanceLog::AM ? 'morning' : 'afternoon');
+        $attendanceLog->delete();
+        ActivityLog::record($request->user()->id, 'attendance.removed_by_officer', 'TrainingProgram', $trainingProgram->id,
+            "Removed the hand-recorded {$label} session of {$name} in \"{$trainingProgram->name}\".");
+
+        return response()->json(['message' => "Removed {$name}'s {$label} session."]);
     }
 
     /**

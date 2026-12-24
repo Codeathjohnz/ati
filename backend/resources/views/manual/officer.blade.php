@@ -109,7 +109,8 @@
     </ol>
 
     <h2>4. Recording Training Attendance</h2>
-    <p>Attendance is recorded only through the training's <b>Attendance QR</b> code — there is no manual entry and no paper attendance sheet to queue for. On training day, open the program and click <b>Attendance QR</b>; participants scan it with their own phone camera — once when they arrive (time in) and again when they leave (time out), in the morning and in the afternoon (see section 11). Each trainee's <b>Training History</b> tab then lists the trainings they attended, with the chain level and date — this is what drives their document compliance and competency gap tracking.</p>
+    <p>Attendance is recorded mainly through the training's <b>Attendance QR</b> code — no paper attendance sheet to queue for. On training day, open the program and click <b>Attendance QR</b>; participants scan it with their own phone camera — once when they arrive (time in) and again when they leave (time out), in the morning and in the afternoon (see section 11). Each trainee's <b>Training History</b> tab then lists the trainings they attended, with the chain level and date — this is what drives their document compliance and competency gap tracking.</p>
+    <p><b>Participants who cannot scan</b> (no phone or no account): open the training's <b>Monitor → Attendance (AM / PM)</b> tab and click <b>Mark present</b>, or click the participant's <b>Absent</b> cell. Choose the participant and the morning or afternoon session, and enter the time in and (optionally) the time out. The session is labelled <b>by officer</b> so it is told apart from QR scans; click it again to correct or remove it. A session the participant already scanned with the QR cannot be changed by hand — use <b>Close session</b> to give everyone still timed in a time out.</p>
 
     <div class="mock-screen" style="height: 100px;">
         <div style="position: absolute; top: 14px; left: 14px; width: 420px;">

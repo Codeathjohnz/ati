@@ -105,6 +105,9 @@ class TrainingProgressService
                 'time_in' => $log?->time_in?->toIso8601String(),
                 'time_out' => $log?->time_out?->toIso8601String(),
                 'hours' => $log?->hours($sessionHours),
+                // qr = scanned by the participant; officer = recorded by hand by the Project Officer.
+                'source' => $log?->time_in_source,
+                'log_id' => $log?->id,
                 'status' => $log ? ($log->time_out ? 'present' : ($ended ? 'no_time_out' : 'in')) : ($ended ? 'absent' : 'upcoming'),
             ];
         })->values();

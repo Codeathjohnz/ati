@@ -15,12 +15,16 @@ class AttendanceLog extends Model
 
     public const PM = 'pm';
 
+    public const SOURCE_QR = 'qr';
+
+    public const SOURCE_OFFICER = 'officer';
+
     /** Arriving a little late or leaving a little early (up to this many minutes in all) still earns the full session. */
     public const GRACE_MINUTES = 15;
 
     protected $fillable = [
         'training_history_id', 'trainee_id', 'training_program_id',
-        'session_date', 'period', 'time_in', 'time_out', 'time_out_source',
+        'session_date', 'period', 'time_in', 'time_in_source', 'time_out', 'time_out_source', 'recorded_by',
     ];
 
     protected $casts = [
